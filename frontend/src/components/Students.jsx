@@ -1,25 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import CustomDropdown from './CustomDropdown';
 
 export default function Students() {
-  const { currentUser, students, teachers, showToast } = useApp();
+  const { currentUser, getVisibleStudents, showToast } = useApp();
   const [classFilter, setClassFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedStudent, setSelectedStudent] = useState(null);
 
-  // Get visible students based on user role
-  const baseStudents = useMemo(() => {
-    if (!currentUser) return [];
-    if (currentUser.role === 'admin') return students;
-    if (currentUser.role === 'teacher') {
-      const teacher = teachers.find(t => t.id === currentUser.id);
-      if (!teacher || !teacher.assignedClass) return students; // fallback
-      return students.filter(s => s.grade === teacher.assignedClass);
-    }
-    if (currentUser.role === 'parent') {
-      return students.filter(s => s.rollId === currentUser.studentId);
-    }
-    return [];
-  }, [currentUser, students, teachers]);
+  const baseStudents = useMemo(() => getVisibleStudents(), [getVisibleStudents]);
 
   // Sort students by grade
   const gradeOrder = { '9': 1, '8': 2, '7': 3, '6': 4, '5': 5, '4': 6, '3': 7, '2': 8, '1': 9, 'ATFAAL': 10 };
@@ -86,7 +75,9 @@ export default function Students() {
                   {student.name.charAt(0)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-gray-900 truncate">{student.name}</p>
+                  <button type="button" onClick={() => setSelectedStudent(student)} className="font-medium text-left text-gray-900 truncate hover:text-primary-700 focus:outline-none focus:underline">
+                    {student.name}
+                  </button>
                   <p className="text-sm sm:text-base font-bold text-gray-700" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>{student.arabicName || '-'}</p>
                   <div className="flex items-center gap-2 text-xs text-gray-500">
                     <span>Roll: {student.rollId}</span>
@@ -129,16 +120,12 @@ export default function Students() {
               <i className="fa-solid fa-envelopes-bulk mr-2"></i> Email Class
             </button>
 
-            <select
+            <CustomDropdown
+              options={[{ value: 'all', label: 'All Classes' }, ...classes.filter(c => c !== 'all').map(c => ({ value: c, label: `Class ${c}` }))]}
               value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white w-full sm:w-auto cursor-pointer"
-            >
-              <option value="all">All Classes</option>
-              {classes.map(c => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+              onChange={setClassFilter}
+              className="w-full sm:w-48"
+            />
 
             <div className="relative w-full sm:w-auto">
               <i className="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm"></i>
@@ -164,6 +151,43 @@ export default function Students() {
           )}
         </div>
       </div>
+      {selectedStudent && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4"
+          role="presentation"
+          onMouseDown={event => { if (event.target === event.currentTarget) setSelectedStudent(null); }}
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="student-details-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <header className="mb-5 flex items-center justify-between border-b border-gray-100 pb-4">
+              <div>
+                <h2 id="student-details-title" className="text-xl font-bold text-gray-900">Student Details</h2>
+                <p className="text-sm text-gray-500">ITS ID: {selectedStudent.rollId || selectedStudent.id || '-'}</p>
+              </div>
+              <button type="button" onClick={() => setSelectedStudent(null)} aria-label="Close student details" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </header>
+            {selectedStudent.photo && <img src={selectedStudent.photo} alt="" className="mb-4 h-20 w-20 rounded-full object-cover" />}
+            <dl className="grid gap-4 sm:grid-cols-2">
+              {Object.entries(selectedStudent)
+                .filter(([key, value]) => {
+                  const normalizedKey = key.toLowerCase();
+                  if (['password', 'photo'].includes(normalizedKey)) return false;
+                  if (currentUser?.role === 'muhaffez' && ['hdob', 'dob', 'dateofbirth'].includes(normalizedKey)) return false;
+                  return value !== undefined && value !== null && value !== '';
+                })
+                .map(([key, value]) => (
+                  <div key={key} className="min-w-0 rounded-lg bg-gray-50 p-3">
+                    <dt className="text-xs font-semibold uppercase text-gray-500">{key.replace(/([A-Z])/g, ' $1')}</dt>
+                    <dd className="mt-1 break-words text-sm text-gray-900">
+                      {Array.isArray(value) ? value.join(', ') : String(value)}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

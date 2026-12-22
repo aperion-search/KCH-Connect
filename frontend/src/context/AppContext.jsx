@@ -1,5 +1,11 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
+
+axios.interceptors.request.use(config => {
+  const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
 const AppContext = createContext();
 
@@ -8,7 +14,9 @@ export const AppProvider = ({ children }) => {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
+  const [muhaffezin, setMuhaffezin] = useState([]);
   const [attendance, setAttendance] = useState({});
+  const [hifzAttendance, setHifzAttendance] = useState({});
   const [leaves, setLeaves] = useState([]);
   const [gallery, setGallery] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,127 +39,156 @@ export const AppProvider = ({ children }) => {
   const fetchData = async () => {
     try {
       setSyncStatus('Syncing...');
-      const [studRes, teachRes, attRes, leaveRes, galRes] = await Promise.all([
+      const [studRes, teachRes, muhaffezRes, attRes, hifzAttRes, leaveRes, galRes] = await Promise.all([
         axios.get('/api/students'),
         axios.get('/api/teachers'),
+        axios.get('/api/muhaffezin'),
         axios.get('/api/attendance'),
+        axios.get('/api/hifz-attendance'),
         axios.get('/api/leaves'),
         axios.get('/api/gallery')
       ]);
 
       setStudents(studRes.data || []);
       setTeachers(teachRes.data || []);
+      setMuhaffezin(muhaffezRes.data || []);
       setAttendance(attRes.data || {});
+      setHifzAttendance(hifzAttRes.data || {});
       setLeaves(leaveRes.data || []);
       setGallery(galRes.data || []);
       setSyncStatus('Synced');
+      return true;
     } catch (err) {
       console.error('Failed to fetch data:', err);
       setSyncStatus('Offline / Sync Error');
       showToast('Failed to load records from backend.', 'error');
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogin = (id, pass, remember = false) => {
-    const cleanId = id.trim();
-    const cleanPass = pass.trim();
-
-    // 1. Admin
-    if (cleanId === 'admin' && cleanPass === 'admin') {
-      const user = { role: 'admin', name: 'Super Admin', id: 'admin' };
-      setCurrentUser(user);
-      if (remember) {
-        localStorage.setItem('saved_login_id', cleanId);
-        localStorage.setItem('saved_login_pass', cleanPass);
-      }
-      showToast('Welcome, Administrator!');
-      fetchData();
+  const handleLogin = async (id, pass, remember = false) => {
+    try {
+      const response = await axios.post('/api/auth/login', { id: id.trim(), password: pass });
+      sessionStorage.removeItem('auth_token');
+      localStorage.removeItem('auth_token');
+      (remember ? localStorage : sessionStorage).setItem('auth_token', response.data.token);
+      localStorage.removeItem('saved_login_id');
+      localStorage.removeItem('saved_login_pass');
+      setCurrentUser(response.data.user);
+      showToast(`Welcome, ${response.data.user.name}!`);
+      await fetchData();
       return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Invalid credentials. Please try again.', 'error');
+      return false;
     }
-
-    // 2. Teacher
-    const teacher = teachers.find(t => t.id === cleanId);
-    if (teacher && cleanPass === 'School5253') {
-      const user = { role: 'teacher', name: teacher.name, id: teacher.id };
-      setCurrentUser(user);
-      if (remember) {
-        localStorage.setItem('saved_login_id', cleanId);
-        localStorage.setItem('saved_login_pass', cleanPass);
-      }
-      showToast(`Welcome, ${teacher.name}!`);
-      fetchData();
-      return true;
-    }
-
-    // 3. Parent / Student
-    const student = students.find(s => s.rollId === cleanId || String(s.id) === cleanId);
-    const expectedPass = student?.password || '515253';
-    if (student && cleanPass === expectedPass) {
-      const user = { role: 'parent', name: student.name, studentId: student.rollId || student.id, details: student };
-      setCurrentUser(user);
-      if (remember) {
-        localStorage.setItem('saved_login_id', cleanId);
-        localStorage.setItem('saved_login_pass', cleanPass);
-      }
-      showToast(`Welcome, ${student.name}'s Guardian!`);
-      fetchData();
-      return true;
-    }
-
-    showToast('Invalid credentials. Please try again.', 'error');
-    return false;
   };
 
   const handleLogout = () => {
     localStorage.removeItem('saved_login_id');
     localStorage.removeItem('saved_login_pass');
+    localStorage.removeItem('auth_token');
+    sessionStorage.removeItem('auth_token');
     setCurrentUser(null);
     setActiveTab('dashboard');
     showToast('Logged out successfully.', 'info');
   };
 
   useEffect(() => {
-    fetchData();
-    // Auto-login if remembered
-    const savedId = localStorage.getItem('saved_login_id');
-    const savedPass = localStorage.getItem('saved_login_pass');
-    if (savedId && savedPass) {
-      handleLogin(savedId, savedPass, true);
+    localStorage.removeItem('saved_login_id');
+    localStorage.removeItem('saved_login_pass');
+    const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
+    if (!token) {
+      setLoading(false);
+      return;
     }
+    axios.get('/api/auth/me')
+      .then(response => {
+        setCurrentUser(response.data);
+        return fetchData();
+      })
+      .catch(() => {
+        handleLogout();
+        setLoading(false);
+      });
   }, []);
 
-  // Mark single attendance
-  const markAttendance = async (date, studentId, status) => {
+  const refreshData = async () => {
+    setLoading(true);
     try {
-      const updatedDateAttendance = { ...(attendance[date] || {}), [studentId]: status };
-      const newAttendance = { ...attendance, [date]: updatedDateAttendance };
-      setAttendance(newAttendance);
+      await axios.post('/api/refresh');
+      return await fetchData();
+    } catch (error) {
+      setLoading(false);
+      showToast(error.response?.data?.error || 'Backend refresh failed.', 'error');
+      return false;
+    }
+  };
 
-      await axios.post('/api/attendance', {
+  const changePassword = async (currentPassword, newPassword) => {
+    try {
+      await axios.post('/api/auth/password', { currentPassword, newPassword });
+      showToast('Password changed. Please sign in again.');
+      handleLogout();
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Password update failed.', 'error');
+      return false;
+    }
+  };
+
+  const managePassword = async (role, id, password, resetToDefault = false) => {
+    try {
+      await axios.post(`/api/admin/passwords/${role}/${encodeURIComponent(id)}`, { password, resetToDefault });
+      showToast(resetToDefault ? 'Password reset to the configured default.' : 'Password updated.');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Password update failed.', 'error');
+      return false;
+    }
+  };
+
+  // Mark single attendance
+  const markAttendance = async (date, studentId, status, targetType = 'students', hifz = false) => {
+    try {
+      const current = hifz ? hifzAttendance : attendance;
+      const updatedDateAttendance = { ...(current[date] || {}), [studentId]: status };
+      const newAttendance = { ...current, [date]: updatedDateAttendance };
+      await axios.post(hifz ? '/api/hifz-attendance' : '/api/attendance', {
         date,
-        records: { [studentId]: status }
+        records: { [studentId]: status },
+        targetType
       });
+      if (hifz) setHifzAttendance(newAttendance);
+      else setAttendance(newAttendance);
       showToast(`Marked ${status}`);
+      return true;
     } catch (e) {
-      showToast('Error saving attendance', 'error');
+      showToast(e.response?.data?.error || 'Error saving attendance', 'error');
+      return false;
     }
   };
 
   // Mark all present
-  const markAllPresent = async (date, updates) => {
+  const markAllPresent = async (date, updates, targetType = 'students', hifz = false) => {
     try {
-      const updatedDateAttendance = { ...(attendance[date] || {}), ...updates };
-      setAttendance({ ...attendance, [date]: updatedDateAttendance });
-
-      await axios.post('/api/attendance', {
+      const current = hifz ? hifzAttendance : attendance;
+      const updatedDateAttendance = { ...(current[date] || {}), ...updates };
+      await axios.post(hifz ? '/api/hifz-attendance' : '/api/attendance', {
         date,
-        records: updates
+        records: updates,
+        targetType
       });
+      const next = { ...current, [date]: updatedDateAttendance };
+      if (hifz) setHifzAttendance(next);
+      else setAttendance(next);
       showToast('All students marked Present');
+      return true;
     } catch (e) {
-      showToast('Error saving attendance', 'error');
+      showToast(e.response?.data?.error || 'Error saving attendance', 'error');
+      return false;
     }
   };
 
@@ -193,8 +230,10 @@ export const AppProvider = ({ children }) => {
       setLeaves(prev => prev.map(l => l.id === id ? res.data.leave : l));
       await fetchData();
       showToast(`Leave status updated to ${status}`);
+      return true;
     } catch (e) {
-      showToast('Failed to update leave status', 'error');
+      showToast(e.response?.data?.error || 'Failed to update leave status', 'error');
+      return false;
     }
   };
 
@@ -214,8 +253,10 @@ export const AppProvider = ({ children }) => {
       const res = await axios.post('/api/students', student);
       setStudents(prev => [...prev, res.data.student]);
       showToast('Student added successfully!');
+      return true;
     } catch (e) {
-      showToast('Failed to add student', 'error');
+      showToast(e.response?.data?.error || 'Failed to add student', 'error');
+      return false;
     }
   };
 
@@ -224,18 +265,22 @@ export const AppProvider = ({ children }) => {
       const res = await axios.put(`/api/students/${id}`, updated);
       setStudents(prev => prev.map(s => (String(s.id) === String(id) || String(s.rollId) === String(id)) ? res.data.student : s));
       showToast('Student updated!');
+      return true;
     } catch (e) {
-      showToast('Failed to update student', 'error');
+      showToast(e.response?.data?.error || 'Failed to update student', 'error');
+      return false;
     }
   };
 
   const deleteStudent = async (id) => {
     try {
-      await axios.delete(`/api/students/${id}`);
+      await axios.delete(`/api/students/${encodeURIComponent(id)}`);
       setStudents(prev => prev.filter(s => String(s.id) !== String(id) && String(s.rollId) !== String(id)));
       showToast('Student removed!');
+      return true;
     } catch (e) {
-      showToast('Failed to remove student', 'error');
+      showToast(e.response?.data?.error || 'Failed to remove student', 'error');
+      return false;
     }
   };
 
@@ -245,8 +290,10 @@ export const AppProvider = ({ children }) => {
       const res = await axios.post('/api/teachers', teacher);
       setTeachers(prev => [...prev, res.data.teacher]);
       showToast('Teacher added!');
+      return true;
     } catch (e) {
-      showToast('Failed to add teacher', 'error');
+      showToast(e.response?.data?.error || 'Failed to add teacher', 'error');
+      return false;
     }
   };
 
@@ -255,8 +302,10 @@ export const AppProvider = ({ children }) => {
       const res = await axios.put(`/api/teachers/${id}`, updated);
       setTeachers(prev => prev.map(t => String(t.id) === String(id) ? res.data.teacher : t));
       showToast('Teacher updated!');
+      return true;
     } catch (e) {
-      showToast('Failed to update teacher', 'error');
+      showToast(e.response?.data?.error || 'Failed to update teacher', 'error');
+      return false;
     }
   };
 
@@ -265,8 +314,48 @@ export const AppProvider = ({ children }) => {
       await axios.delete(`/api/teachers/${id}`);
       setTeachers(prev => prev.filter(t => String(t.id) !== String(id)));
       showToast('Teacher removed!');
+      return true;
     } catch (e) {
-      showToast('Failed to remove teacher', 'error');
+      showToast(e.response?.data?.error || 'Failed to remove teacher', 'error');
+      return false;
+    }
+  };
+
+  const addMuhaffez = async (muhaffez) => {
+    try {
+      const response = await axios.post('/api/muhaffezin', muhaffez);
+      setMuhaffezin(prev => [...prev, response.data.muhaffez]);
+      if (response.data.unmatched.length) showToast(`Unknown ITS IDs kept for review: ${response.data.unmatched.join(', ')}`, 'error');
+      else showToast('Muhaffiz added.');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to add Muhaffiz.', 'error');
+      return false;
+    }
+  };
+
+  const updateMuhaffez = async (id, updated) => {
+    try {
+      const response = await axios.put(`/api/muhaffezin/${encodeURIComponent(id)}`, updated);
+      setMuhaffezin(prev => prev.map(item => String(item.id) === String(id) ? response.data.muhaffez : item));
+      if (response.data.unmatched.length) showToast(`Unknown ITS IDs kept for review: ${response.data.unmatched.join(', ')}`, 'error');
+      else showToast('Muhaffiz updated.');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to update Muhaffiz.', 'error');
+      return false;
+    }
+  };
+
+  const deleteMuhaffez = async (id) => {
+    try {
+      await axios.delete(`/api/muhaffezin/${encodeURIComponent(id)}`);
+      setMuhaffezin(prev => prev.filter(item => String(item.id) !== String(id)));
+      showToast('Muhaffiz removed.');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to remove Muhaffiz.', 'error');
+      return false;
     }
   };
 
@@ -280,27 +369,27 @@ export const AppProvider = ({ children }) => {
   };
 
   // Compute visible students based on role
-  const getVisibleStudents = () => {
+  const visibleStudents = useMemo(() => {
     if (!currentUser) return [];
     let list = [];
     if (currentUser.role === 'admin') list = students;
     else if (currentUser.role === 'teacher') {
-      const teacher = teachers.find(t => t.id === currentUser.id);
-      if (teacher) {
-        const classes = teacher.assignedClasses || (teacher.assignedClass ? [teacher.assignedClass] : []);
-        if (classes.length > 0) {
-          list = students.filter(s => classes.includes(s.grade));
-        } else {
-          list = students.filter(s => s.grade === currentUser.id || s.id === currentUser.id); // safe fallback
-        }
-      } else {
-        list = students.filter(s => s.grade === currentUser.id || s.id === currentUser.id); // safe fallback
-      }
-    } else if (currentUser.role === 'parent') {
-      list = students.filter(s => s.rollId === currentUser.studentId);
+      const teacher = teachers.find(t => String(t.id) === String(currentUser.id));
+      const assignedClasses = Array.isArray(teacher?.assignedClasses)
+        ? teacher.assignedClasses
+        : [teacher?.assignedClass].filter(Boolean);
+      const classes = assignedClasses.map(String);
+      list = classes.length ? students.filter(s => classes.includes(String(s.grade))) : students;
+    } else if (currentUser.role === 'student') {
+      list = students.filter(s => String(s.rollId || s.id) === String(currentUser.studentId || currentUser.id));
+    } else if (currentUser.role === 'muhaffez') {
+      const muhaffez = muhaffezin.find(item => String(item.id) === String(currentUser.id));
+      const ids = new Set((muhaffez?.studentIds || []).map(String));
+      list = students.filter(student => ids.has(String(student.id)) || ids.has(String(student.rollId)));
     }
     return sortStudents(list);
-  };
+  }, [currentUser, students, teachers, muhaffezin]);
+  const getVisibleStudents = useCallback(() => visibleStudents, [visibleStudents]);
 
   return (
     <AppContext.Provider value={{
@@ -309,7 +398,9 @@ export const AppProvider = ({ children }) => {
       setActiveTab,
       students,
       teachers,
+      muhaffezin,
       attendance,
+      hifzAttendance,
       leaves,
       gallery,
       loading,
@@ -319,6 +410,10 @@ export const AppProvider = ({ children }) => {
       showToast,
       handleLogin,
       handleLogout,
+      refreshData,
+      reloadData: fetchData,
+      changePassword,
+      managePassword,
       markAttendance,
       markAllPresent,
       submitLeave,
@@ -331,6 +426,9 @@ export const AppProvider = ({ children }) => {
       addTeacher,
       updateTeacher,
       deleteTeacher,
+      addMuhaffez,
+      updateMuhaffez,
+      deleteMuhaffez,
       getVisibleStudents
     }}>
       {children}

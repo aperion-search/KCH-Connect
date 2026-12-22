@@ -1,5 +1,8 @@
 const { Storage } = require('megajs');
 
+let syncQueue = Promise.resolve();
+const pendingSyncs = new Map();
+
 function hasValidMegaCredentials() {
     const megaEmail = process.env.MEGA_EMAIL;
     const megaPassword = process.env.MEGA_PASSWORD;
@@ -81,45 +84,67 @@ function isFileDirectory(file) {
     return typeof file.directory === 'function' ? file.directory() : Boolean(file.directory);
 }
 
-async function syncData(type, data) {
-    if (!hasValidMegaCredentials()) return;
-    try {
-        await withMegaRetry(async () => {
-            const storage = await getMegaStorage();
-            const filesArray = getFilesArray(storage);
-            let backupFolder = filesArray.find(f => isFileDirectory(f) && getFileName(f) === 'KCH_Connect_Backups');
+async function uploadDataFiles(entries) {
+    const storage = await getMegaStorage();
+    const filesArray = getFilesArray(storage);
+    let backupFolder = filesArray.find(file => isFileDirectory(file) && getFileName(file) === 'KCH_Connect_Backups');
 
-            if (!backupFolder) {
-                backupFolder = await new Promise((resolve, reject) => {
-                    storage.mkdir('KCH_Connect_Backups', (err, folder) => {
-                        if (err) reject(err);
-                        else resolve(folder);
-                    });
-                });
-            }
-
-            const fileName = `${type}.json`;
-            const fileContent = JSON.stringify(data, null, 2);
-            const buffer = Buffer.from(fileContent, 'utf8');
-
-            // Delete existing files with same name across entire storage to prevent duplicates
-            const allFiles = getAllStorageFiles(storage);
-            const existingFiles = allFiles.filter(f => !isFileDirectory(f) && getFileName(f) === fileName);
-            for (const file of existingFiles) {
-                await new Promise((resolve) => file.delete(() => resolve()));
-            }
-
-            await new Promise((resolve, reject) => {
-                backupFolder.upload({ name: fileName, size: buffer.length }, buffer, (err, file) => {
-                    if (err) reject(err);
-                    else resolve(file);
-                });
+    if (!backupFolder) {
+        backupFolder = await new Promise((resolve, reject) => {
+            storage.mkdir('KCH_Connect_Backups', (error, folder) => {
+                if (error) reject(error);
+                else resolve(folder);
             });
-            console.log(`[SYNC - Mega] Successfully synced ${fileName}.`);
         });
-    } catch (e) {
-        console.error(`[SYNC - Mega] Sync error for ${type}:`, e.message);
     }
+
+    for (const { type, data } of entries) {
+        const fileName = `${type}.json`;
+        const buffer = Buffer.from(JSON.stringify(data, null, 2), 'utf8');
+        const existingFiles = getAllStorageFiles(storage)
+            .filter(file => !isFileDirectory(file) && getFileName(file) === fileName);
+
+        for (const file of existingFiles) {
+            await new Promise((resolve, reject) => {
+                file.delete(error => error ? reject(error) : resolve());
+            });
+        }
+
+        await new Promise((resolve, reject) => {
+            backupFolder.upload({ name: fileName, size: buffer.length }, buffer, (error, file) => {
+                if (error) reject(error);
+                else resolve(file);
+            });
+        });
+        console.log(`[SYNC - Mega] Successfully synced ${fileName}.`);
+    }
+}
+
+function enqueueSync(entries) {
+    if (!hasValidMegaCredentials()) return Promise.resolve(false);
+    const snapshots = entries.map(({ type, data }) => ({
+        type,
+        data: JSON.parse(JSON.stringify(data))
+    }));
+    snapshots.forEach(entry => pendingSyncs.set(entry.type, entry.data));
+    const operation = syncQueue.then(async () => {
+        try {
+            await withMegaRetry(() => uploadDataFiles(snapshots));
+            snapshots.forEach(entry => {
+                if (pendingSyncs.get(entry.type) === entry.data) pendingSyncs.delete(entry.type);
+            });
+            return true;
+        } catch (error) {
+            console.error(`[SYNC - Mega] Sync error for ${snapshots.map(entry => entry.type).join(', ')}:`, error.message);
+            return false;
+        }
+    });
+    syncQueue = operation.then(() => undefined, () => undefined);
+    return operation;
+}
+
+function syncData(type, data) {
+    return enqueueSync([{ type, data }]);
 }
 
 async function loadDataFromMega(type) {
@@ -149,6 +174,40 @@ async function loadDataFromMega(type) {
         }
         return null;
     }
+}
+
+async function loadDataFromMegaBatch(types) {
+    if (!hasValidMegaCredentials()) return {};
+    while (true) {
+        await syncQueue;
+        if (!pendingSyncs.size) break;
+        const retryEntries = [...pendingSyncs.entries()].map(([type, data]) => ({ type, data }));
+        if (!await enqueueSync(retryEntries)) {
+            throw new Error(`Pending local data could not be uploaded: ${retryEntries.map(entry => entry.type).join(', ')}`);
+        }
+    }
+
+    const storage = await getMegaStorage();
+    const allFiles = getAllStorageFiles(storage);
+    const results = await Promise.all(types.map(async type => {
+        const targetFile = allFiles.find(file => !isFileDirectory(file) && getFileName(file) === `${type}.json`);
+        if (!targetFile) return [type, null];
+
+        try {
+            const dataBuffer = await withMegaRetry(() => new Promise((resolve, reject) => {
+                targetFile.download((error, data) => {
+                    if (error) reject(error);
+                    else resolve(data);
+                });
+            }));
+            return [type, dataBuffer ? JSON.parse(dataBuffer.toString('utf8')) : null];
+        } catch (error) {
+            console.error(`[SYNC - Mega] Error loading ${type}.json:`, error.message);
+            return [type, null];
+        }
+    }));
+
+    return Object.fromEntries(results.filter(([, data]) => data !== null && data !== undefined));
 }
 
 async function syncMediaToMega(filename, buffer, eventFolderName) {
@@ -329,4 +388,4 @@ async function createMegaFolder(folderName) {
     }
 }
 
-module.exports = { syncData, loadDataFromMega, syncMediaToMega, deleteMediaFromMega, deleteFolderFromMega, createMegaFolder, loadMediaFromMega };
+module.exports = { syncData, loadDataFromMega, loadDataFromMegaBatch, syncMediaToMega, deleteMediaFromMega, deleteFolderFromMega, createMegaFolder, loadMediaFromMega };

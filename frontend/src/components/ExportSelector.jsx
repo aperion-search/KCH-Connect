@@ -1,0 +1,149 @@
+import React, { useState } from 'react';
+import axios from 'axios';
+import CustomDropdown from './CustomDropdown';
+import { useApp } from '../context/AppContext';
+
+const fieldOptions = {
+  students: ['id', 'rollId', 'name', 'grade', 'division', 'phone', 'email', 'gender', 'hifzStatus'],
+  teachers: ['id', 'name', 'phone', 'email', 'assignedClasses'],
+  muhaffezin: ['id', 'name', 'phone', 'studentIds'],
+  attendance: ['date', 'studentId', 'status'],
+  'hifz-attendance': ['date', 'studentId', 'status'],
+  leaves: ['id', 'sId', 'type', 'reason', 'start', 'end', 'status', 'submittedAt'],
+  gallery: ['id', 'name', 'date'],
+  announcements: ['id', 'title', 'message', 'date', 'author']
+};
+
+export default function ExportSelector({ title, types, defaultType }) {
+  const { showToast, students } = useApp();
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState(defaultType || types[0]);
+  const [format, setFormat] = useState('xlsx');
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [classify, setClassify] = useState('All');
+  const [fields, setFields] = useState([]);
+  const [exporting, setExporting] = useState(false);
+  const showMonthExport = type === 'attendance' || type === 'hifz-attendance';
+  const options = fieldOptions[type] || [];
+
+  const download = async () => {
+    setExporting(true);
+    try {
+      const monthly = showMonthExport && (type === 'attendance' || type === 'hifz-attendance');
+      const query = new URLSearchParams();
+      if (fields.length) query.set('fields', fields.join(','));
+      query.set('format', format);
+      if (fromDate) query.set('fromDate', fromDate);
+      if (toDate) query.set('toDate', toDate);
+      if (classify !== 'All') query.set('classify', classify);
+      let url = `/api/download/data/${encodeURIComponent(type)}?${query.toString()}`;
+      if (monthly) url = `/api/download/attendance/monthly?month=${encodeURIComponent(month)}&type=${encodeURIComponent(type)}&classify=${encodeURIComponent(classify)}`;
+      const response = await axios.get(url, { responseType: 'blob' });
+      const blob = new Blob([response.data], { type: response.headers['content-type'] });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = monthly ? `attendance-${month}.xlsx` : `${type}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+      setOpen(false);
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Export failed.', 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+        className="px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+      >
+        {title}
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[60]" onMouseDown={event => {
+          if (event.target === event.currentTarget) setOpen(false);
+        }}>
+          <section
+            role="dialog"
+            aria-label={title}
+            className="absolute right-4 top-20 sm:right-8 sm:top-24 w-[min(92vw,24rem)] bg-white rounded-2xl shadow-2xl border border-gray-200 p-5 space-y-4"
+          >
+            <header className="flex items-center justify-between">
+              <h2 className="font-bold text-gray-900">{title}</h2>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close export options" className="text-gray-500 p-1">×</button>
+            </header>
+            <label className="block text-sm font-medium text-gray-700">
+              Data to export
+              <CustomDropdown options={types} value={type} onChange={next => { setType(next); setFields([]); }} className="mt-1" />
+            </label>
+            {showMonthExport && (
+              <label className="block text-sm font-medium text-gray-700">
+                Month
+                <input type="month" value={month} onChange={event => setMonth(event.target.value)} className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2" />
+              </label>
+            )}
+            {['attendance', 'hifz-attendance', 'leaves'].includes(type) && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-sm font-medium text-gray-700">From
+                  <input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2" />
+                </label>
+                <label className="text-sm font-medium text-gray-700">To
+                  <input type="date" value={toDate} onChange={event => setToDate(event.target.value)} className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2" />
+                </label>
+              </div>
+            )}
+            {['students', 'attendance', 'hifz-attendance', 'leaves'].includes(type) && (
+              <label className="block text-sm font-medium text-gray-700">
+                Classify
+                <CustomDropdown
+                  options={['All', ...new Set(students.map(student => String(student.grade || '')).filter(Boolean))]}
+                  value={classify}
+                  onChange={setClassify}
+                  className="mt-1"
+                />
+              </label>
+            )}
+            {options.length > 0 && (
+              <fieldset>
+                <legend className="text-sm font-medium text-gray-700 mb-2">Fields (leave all unchecked to include all available fields)</legend>
+                <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto">
+                  {options.map(field => (
+                    <label key={field} className="flex items-center gap-2 text-xs text-gray-700">
+                      <input
+                        type="checkbox"
+                        checked={fields.includes(field)}
+                        onChange={event => setFields(current => event.target.checked ? [...current, field] : current.filter(item => item !== field))}
+                      />
+                      {field}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <label className="block text-sm font-medium text-gray-700">
+              Format
+              <CustomDropdown
+                options={showMonthExport ? ['xlsx'] : ['xlsx', 'csv']}
+                value={showMonthExport && type === 'attendance' ? 'xlsx' : format}
+                onChange={setFormat}
+                className="mt-1"
+              />
+            </label>
+            <button type="button" disabled={exporting} onClick={download} className="w-full px-4 py-2.5 bg-green-700 text-white rounded-lg font-bold disabled:opacity-60">
+              {exporting ? 'Preparing export…' : 'Download'}
+            </button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

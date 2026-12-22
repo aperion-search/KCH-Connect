@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KCH-Connect</string>
+    <string name="title_activity_main">KCH-Connect</string>
+    <string name="package_name">com.app.kchconnect</string>
+    <string name="custom_url_scheme">com.app.kchconnect</string>
+</resources>

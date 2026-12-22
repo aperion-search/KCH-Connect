@@ -1,45 +1,61 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
+import CustomDropdown from './CustomDropdown';
+import ExportSelector from './ExportSelector';
 
-export default function Attendance() {
-  const { students, teachers, currentUser, showToast, attendance, leaves, markAttendance: markAttendanceContext, markAllPresent: markAllPresentContext } = useApp();
+export default function Attendance({ hifz = false }) {
+  const { students, teachers, muhaffezin, currentUser, showToast, attendance, hifzAttendance, leaves, markAttendance: markAttendanceContext, markAllPresent: markAllPresentContext, refreshData } = useApp();
   const [attendanceView, setAttendanceView] = useState('daily');
   const [selectedGrade, setSelectedGrade] = useState('All');
+  const [targetType, setTargetType] = useState('students');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [scopedAttendance, setScopedAttendance] = useState(null);
 
   // Monthly view state
   const [yearMonth, setYearMonth] = useState(new Date().toISOString().slice(0, 7));
 
-  const attendanceData = attendance || {};
+  const attendanceData = hifz ? (hifzAttendance || {}) : (scopedAttendance || attendance || {});
+  const isStudent = currentUser?.role === 'student';
+  const canMark = hifz
+    ? ['admin', 'muhaffez'].includes(currentUser?.role)
+    : ['admin', 'teacher', 'muhaffez'].includes(currentUser?.role);
 
-  // Auto-sync every 5 seconds to sync with seconds across sessions/dashboards
   useEffect(() => {
-    const interval = setInterval(async () => {
-      try {
-        const res = await axios.get('/api/attendance');
-        if (res.data && JSON.stringify(res.data) !== JSON.stringify(attendanceData)) {
-          // Trigger data refresh if needed via context or local update
-        }
-      } catch (e) {}
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [attendanceData]);
+    let active = true;
+    const url = hifz
+      ? `/api/hifz-attendance?classify=${encodeURIComponent(selectedGrade)}`
+      : `/api/attendance?scope=${encodeURIComponent(targetType)}&classify=${encodeURIComponent(selectedGrade)}`;
+    axios.get(url).then(response => {
+      if (active) setScopedAttendance(response.data || {});
+    }).catch(error => {
+      if (active) showToast(error.response?.data?.error || 'Failed to load attendance.', 'error');
+    });
+    return () => { active = false; };
+  }, [hifz, targetType, selectedGrade]);
 
   const markAttendance = async (targetDate, studentId, status) => {
-    await markAttendanceContext(targetDate, studentId, status);
+    const saved = await markAttendanceContext(targetDate, studentId, status, targetType, hifz);
+    if (saved) {
+      const url = hifz ? '/api/hifz-attendance' : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
+      const response = await axios.get(url);
+      setScopedAttendance(response.data || {});
+    }
   };
 
-  const teacherObj = currentUser?.role === 'teacher' ? teachers.find(t => t.id === currentUser.id) : null;
-  const teacherAssignedClasses = teacherObj ? (teacherObj.assignedClasses || (teacherObj.assignedClass ? [teacherObj.assignedClass] : [])) : [];
+  const teacherObj = currentUser?.role === 'teacher' ? teachers.find(t => String(t.id) === String(currentUser.id)) : null;
+  const teacherAssignedClasses = teacherObj
+    ? (Array.isArray(teacherObj.assignedClasses) ? teacherObj.assignedClasses : [teacherObj.assignedClass].filter(Boolean)).map(String)
+    : [];
+  const attendanceTargets = targetType === 'teachers' ? teachers : targetType === 'muhaffezin' ? muhaffezin : students;
 
   const gradesList = useMemo(() => {
     if (currentUser?.role === 'teacher') {
       return teacherAssignedClasses.length > 0 ? teacherAssignedClasses : ['9'];
     }
-    return ['All', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'ATFAAL'];
-  }, [currentUser, teacherAssignedClasses]);
+    return ['All', ...new Set(students.map(student => String(student.grade || '').trim()).filter(Boolean))];
+  }, [currentUser, teacherAssignedClasses, students]);
 
   useEffect(() => {
     if (currentUser?.role === 'teacher' && teacherAssignedClasses.length > 0) {
@@ -53,8 +69,8 @@ export default function Attendance() {
 
   // Filter students based on role and selected grade
   const filteredStudents = useMemo(() => {
-    const list = students.filter(s => {
-      if (currentUser?.role === 'parent') {
+    const list = attendanceTargets.filter(s => {
+      if (isStudent) {
         return String(s.rollId) === String(currentUser.studentId) || String(s.id) === String(currentUser.studentId);
       }
       if (currentUser?.role === 'teacher') {
@@ -83,13 +99,13 @@ export default function Attendance() {
 
       return (a.name || '').localeCompare(b.name || '');
     });
-  }, [students, currentUser, selectedGrade]);
+  }, [attendanceTargets, currentUser, selectedGrade, isStudent, teacherAssignedClasses]);
 
   const currentDateAttendance = attendanceData[date] || {};
 
   const getStudentStatus = (student) => {
     const r = currentDateAttendance;
-    return r[student.id] || r[String(student.id)] || r[student.rollId] || r[String(student.rollId)] || 'Present';
+    return r[student.id] || r[String(student.id)] || r[student.rollId] || r[String(student.rollId)] || 'Default';
   };
 
   // Check if all filtered students are currently marked 'Present'
@@ -113,45 +129,35 @@ export default function Attendance() {
       if (s.rollId) updatedRecords[s.rollId] = targetStatus;
     });
 
-    await markAllPresentContext(date, updatedRecords);
-    showToast(`All filtered students marked as ${targetStatus} (Leaves preserved)`);
+    const saved = await markAllPresentContext(date, updatedRecords, targetType, hifz);
+    if (saved) {
+      const url = hifz ? '/api/hifz-attendance' : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
+      const response = await axios.get(url);
+      setScopedAttendance(response.data || {});
+      showToast(`All filtered records marked as ${targetStatus} (Leaves preserved)`);
+    }
   };
 
-  const handleExportExcel = () => {
-    // Generate CSV for monthly attendance
-    const [year, month] = yearMonth.split('-');
-    const daysInMonth = new Date(year, month, 0).getDate();
-
-    let csv = 'Roll ID,Student Name,Arabic Name,Grade,' + Array.from({length: daysInMonth}, (_, i) => i + 1).join(',') + '\n';
-
-    filteredStudents.forEach(s => {
-      let row = `"${s.rollId || s.id}","${s.name}","${s.arabicName || ''}","${s.grade || ''}"`;
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dayStr = String(day).padStart(2, '0');
-        const dKey = `${year}-${month}-${dayStr}`;
-        const status = (attendanceData[dKey] && (attendanceData[dKey][s.id] || attendanceData[dKey][s.rollId])) || '-';
-        row += `,${status}`;
-      }
-      csv += row + '\n';
-    });
-
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `Attendance_${yearMonth}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast('Attendance exported successfully!');
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshData();
+      const url = hifz ? '/api/hifz-attendance' : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
+      const response = await axios.get(url);
+      setScopedAttendance(response.data || {});
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Attendance refresh failed.', 'error');
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   return (
     <div className="animate-fade-in max-w-7xl mx-auto pb-12">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Attendance Management</h1>
-          <p className="text-gray-500 mt-1 text-sm">Track and manage daily & monthly student attendance</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{hifz ? 'Hifz Attendance' : 'Attendance Management'}</h1>
+          <p className="text-gray-500 mt-1 text-sm">Track and manage daily & monthly attendance</p>
         </div>
         <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-xl">
           <button
@@ -174,6 +180,22 @@ export default function Attendance() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
+        {!hifz && currentUser?.role === 'admin' && (
+          <div className="px-4 sm:px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Attendance category">
+            {[['students', 'Students'], ['teachers', 'Teachers'], ['muhaffezin', 'Muhaffiz Kiram']].map(([value, label]) => (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={targetType === value}
+                key={value}
+                onClick={() => { setTargetType(value); setSelectedGrade('All'); }}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold ${targetType === value ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="p-4 sm:p-6 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
             {attendanceView === 'daily' && (
@@ -200,24 +222,24 @@ export default function Attendance() {
               </div>
             )}
 
-            {currentUser?.role !== 'parent' && (
+            {!isStudent && targetType === 'students' && (
               <div className="flex items-center gap-2">
-                <label className="text-sm font-medium text-gray-700">Class:</label>
-                <select
+                <label className="text-sm font-medium text-gray-700">Classify:</label>
+                <CustomDropdown
+                  options={gradesList.map(grade => ({ value: grade, label: grade === 'All' ? 'All Classes' : `Class ${grade}` }))}
                   value={selectedGrade}
-                  onChange={(e) => setSelectedGrade(e.target.value)}
-                  className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white shadow-sm cursor-pointer focus:ring-2 focus:ring-primary-500"
-                >
-                  {gradesList.map(g => (
-                    <option key={g} value={g}>Class {g}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedGrade}
+                  className="min-w-36"
+                />
               </div>
             )}
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            {currentUser?.role !== 'parent' && attendanceView === 'daily' && (
+            <button type="button" onClick={handleRefresh} disabled={refreshing} className="text-sm bg-white border border-gray-200 px-3 py-2 rounded-lg text-gray-700 hover:bg-gray-50 shadow-sm font-bold disabled:opacity-60">
+              <i className={`fa-solid fa-rotate-right mr-2 ${refreshing ? 'animate-spin' : ''}`}></i>{refreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+            {canMark && attendanceView === 'daily' && (
               <button
                 onClick={handleMarkAllToggle}
                 className="text-sm bg-white border border-gray-200 px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-50 shadow-sm font-bold flex items-center gap-2 transition-colors cursor-pointer"
@@ -227,13 +249,8 @@ export default function Attendance() {
               </button>
             )}
 
-            {attendanceView === 'monthly' && (
-              <button
-                onClick={handleExportExcel}
-                className="text-sm bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 shadow-sm font-bold flex items-center gap-2 transition-colors cursor-pointer"
-              >
-                <i className="fa-solid fa-file-excel"></i> Export Excel
-              </button>
+            {attendanceView === 'monthly' && !isStudent && (
+              <ExportSelector title="Export Attendance" types={['attendance', 'hifz-attendance']} defaultType={hifz ? 'hifz-attendance' : 'attendance'} />
             )}
           </div>
         </div>
@@ -243,8 +260,8 @@ export default function Attendance() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 bg-gray-50/50">
-                  <th className="px-4 sm:px-6 py-4 font-medium">Student Name & Quick Attendance</th>
-                  <th className="px-4 sm:px-6 py-4 font-medium hidden sm:table-cell w-28">Class</th>
+                  <th className="px-4 sm:px-6 py-4 font-medium">{targetType === 'students' ? 'Student' : targetType === 'teachers' ? 'Teacher' : 'Muhaffiz'}</th>
+                  <th className="px-4 sm:px-6 py-4 font-medium hidden sm:table-cell w-28">Class / ID</th>
                   <th className="px-4 sm:px-6 py-4 font-medium text-center w-28">Status</th>
                 </tr>
               </thead>
@@ -272,7 +289,7 @@ export default function Attendance() {
                           </div>
 
                           {/* Quick Attendance Icon Buttons */}
-                          {currentUser?.role !== 'parent' && (
+                          {canMark && (
                             <div className="flex items-center gap-1.5 bg-gray-50 p-1.5 rounded-xl border border-gray-100">
                               <button
                                 onClick={() => markAttendance(date, student.id, 'Present')}
@@ -308,7 +325,7 @@ export default function Attendance() {
                       </td>
                       <td className="px-4 sm:px-6 py-4 hidden sm:table-cell align-middle">
                         <span className="px-3 py-1 bg-madrasa-gold/10 text-gray-800 text-xs rounded-full font-bold">
-                          Class {student.grade}
+                          {targetType === 'students' ? `Class ${student.grade || '-'}` : student.id}
                         </span>
                       </td>
                       <td className="px-4 sm:px-6 py-4 text-center align-middle">
@@ -321,7 +338,7 @@ export default function Attendance() {
                           }`}>
                             {currentStatus}
                           </span>
-                          {currentStatus === 'Absent' && student.phone && student.phone !== '-' && currentUser?.role !== 'parent' && (
+                          {currentStatus === 'Absent' && student.phone && student.phone !== '-' && canMark && targetType === 'students' && (
                             <div className="flex items-center gap-1.5 mt-1">
                               <a
                                 href={`tel:${student.phone}`}
@@ -331,7 +348,7 @@ export default function Attendance() {
                                 <i className="fa-solid fa-phone text-sm"></i>
                               </a>
                               <a
-                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} (${student.grade || 'Class'}), was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect.onrender.com/\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`)}`}
+                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Attendance update: ${student.name} (${student.grade || 'Class'}) was marked absent on ${date}. View attendance or submit a leave request: ${(import.meta.env.VITE_BASE_URL || window.location.origin).replace(/\/+$/, '')}/app`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors flex items-center justify-center"

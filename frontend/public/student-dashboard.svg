@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="520" viewBox="0 0 720 520">
+  <rect width="720" height="520" fill="#ecfdf5"/>
+  <rect x="182" y="24" width="356" height="472" rx="28" fill="#0f172a"/>
+  <rect x="195" y="52" width="330" height="430" rx="18" fill="#f8fafc"/>
+  <path d="M195 70a18 18 0 0 1 18-18h294a18 18 0 0 1 18 18v74H195z" fill="#064e3b"/>
+  <circle cx="224" cy="91" r="13" fill="#facc15"/>
+  <text x="248" y="88" fill="#fff" font-family="Arial,sans-serif" font-size="16" font-weight="700">KCH Connect</text>
+  <text x="218" y="121" fill="#d1fae5" font-family="Arial,sans-serif" font-size="12">Assalamu Alaikum, Student</text>
+  <text x="218" y="176" fill="#0f172a" font-family="Arial,sans-serif" font-size="15" font-weight="700">Your overview</text>
+  <rect x="215" y="190" width="138" height="84" rx="14" fill="#fff" stroke="#e2e8f0"/>
+  <rect x="365" y="190" width="138" height="84" rx="14" fill="#fff" stroke="#e2e8f0"/>
+  <text x="231" y="218" fill="#64748b" font-family="Arial,sans-serif" font-size="11">ATTENDANCE</text>
+  <text x="231" y="250" fill="#047857" font-family="Arial,sans-serif" font-size="24" font-weight="700">92%</text>
+  <text x="381" y="218" fill="#64748b" font-family="Arial,sans-serif" font-size="11">HIFZ ATTENDANCE</text>
+  <text x="381" y="250" fill="#1d4ed8" font-family="Arial,sans-serif" font-size="24" font-weight="700">View</text>
+  <rect x="215" y="292" width="288" height="70" rx="12" fill="#fff" stroke="#e2e8f0"/>
+  <circle cx="238" cy="326" r="10" fill="#10b981"/>
+  <text x="259" y="321" fill="#0f172a" font-family="Arial,sans-serif" font-size="12" font-weight="700">Class teacher</text>
+  <text x="259" y="341" fill="#64748b" font-family="Arial,sans-serif" font-size="11">Contact information</text>
+  <rect x="215" y="376" width="288" height="74" rx="12" fill="#fff" stroke="#e2e8f0"/>
+  <text x="234" y="405" fill="#0f172a" font-family="Arial,sans-serif" font-size="12" font-weight="700">Latest announcement</text>
+  <text x="234" y="426" fill="#64748b" font-family="Arial,sans-serif" font-size="11">Stay updated with your madrasa.</text>
+</svg>

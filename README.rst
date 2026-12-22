@@ -1,65 +1,48 @@
-.. figure:: https://raw.githubusercontent.com/aperion-search/KCH-Connect/refs/heads/main/logo/logo.png
-   :alt: KCH-Logo
+.. figure:: logo/logo.png
+   :alt: KCH Connect
    :width: 100%
    :align: center
-
-----
 
 KCH Connect
 ===========
 
-KCH Connect is a comprehensive school and madrasa management portal
-featuring attendance tracking, student & teacher management, leave
-requests, event photo galleries, and reliable cloud synchronization with
-**Mega Cloud Storage**.
+KCH Connect is a student portal for Madrasa Wajihiyah Khachroad. Students
+can use it on a phone or computer to review their personal information,
+attendance, Hifz progress, leave requests, and class contacts.
 
---------------
+Student Features
+----------------
 
-Features
---------
+- **Personal dashboard**: Review your name, ITS ID, class, division,
+  contact information, Arabic name, and Hifz status in one place.
+- **Attendance history**: Check daily and monthly attendance records.
+  The separate Hifz Attendance view shows Hifz attendance records.
+- **Leave requests**: Submit a leave request and follow its status from
+  the student account.
+- **Class contacts**: Find the class teacher and allotted Muhaffiz contact
+  details when they are available.
+- **Madrasa updates**: Read announcements and view shared gallery items.
+- **Password and profile photo**: Change the account password after
+  signing in and update the student profile photo.
+- **Responsive access**: Use the student portal from a mobile browser or
+  a desktop browser.
 
-- **Role-Based Access Control**:
+Student App Screens
+-------------------
 
-  - **Admin**: Full control over students, teachers, classes
-    assignment, attendance, leave approvals/rejections, and media
-    galleries.
-  - **Teachers**: View and mark attendance and view leave requests for
-    their assigned classes.
-  - **Parents / Students**: View student profile details, attendance
-    history, and submit leave requests.
+The project includes the following student-screen previews:
 
-- **Mega Cloud Storage Sync**: Automatic backup and syncing of JSON
-  data (``KCH_Connect_Backups``) and media files
-  (``KCH_Connect_Media``) using ``megajs``.
+.. image:: frontend/public/student-dashboard.svg
+   :alt: Student dashboard preview
+   :width: 240
 
-- **Attendance & Leave Management**:
+.. image:: frontend/public/student-attendance.svg
+   :alt: Student attendance preview
+   :width: 240
 
-  - Daily Present, Absent, and Leave tracking with WhatsApp messaging
-    and direct phone call (``tel:``) buttons.
-  - Monthly attendance grid export to Excel (``.xls`` format with
-    proper date cell formatting).
-
-- **Gallery & Media Uploads**: Event photo gallery with multi-folder
-  support, local storage, and Mega cloud sync.
-
-- **Mobile Responsive**: Fully responsive UI built with Tailwind CSS,
-  custom Arabic typography (``Kanz-al-Marjaan``), and FontAwesome
-  icons.
-
---------------
-
-Project Structure
------------------
-
-- ``server.js`` — Node.js / Express backend server with atomic JSON
-  reads/writes, 50MB payload limits, and startup cloud synchronization.
-- ``sync.js`` — Mega cloud storage integration (``megajs``).
-- ``frontend/`` — React single-page application (Vite + Tailwind CSS).
-- ``data/`` — Local JSON store (synchronized with Mega cloud storage).
-- ``public/uploads/`` — Local media storage (synchronized with Mega
-  cloud storage).
-
---------------
+.. image:: frontend/public/student-leaves.svg
+   :alt: Student leave requests preview
+   :width: 240
 
 Getting Started
 ---------------
@@ -70,56 +53,50 @@ Prerequisites
 - Node.js (v18 or higher recommended)
 - npm
 
-Installation & Setup
-~~~~~~~~~~~~~~~~~~~~
+Installation
+~~~~~~~~~~~~
 
-1. **Clone the repository**:
-
-   .. code:: bash
-
-      git clone https://github.com/your-username/KCH_Connect.git
-      cd KCH_Connect
-
-2. **Install backend dependencies**:
+1. Install the project dependencies:
 
    .. code:: bash
 
       npm install
-
-3. **Install frontend dependencies**:
-
-   .. code:: bash
-
       cd frontend
       npm install
       cd ..
 
-4. **Configure Environment Variables**: Create a ``.env`` file in the
-   root directory:
+2. Configure the environment variables required by your deployment in a
+   root-level ``.env`` file. Do not commit credentials or secrets.
 
-   .. code:: text
-
-      PORT=3000
-      MEGA_EMAIL=your-mega-email@gmail.com
-      MEGA_PASSWORD=your-mega-password
-
-5. **Build the Frontend**:
+3. Build the web client and start the server:
 
    .. code:: bash
 
       cd frontend
       npm run build
       cd ..
-
-6. **Start the Server**:
-
-   .. code:: bash
-
       node server.js
 
-   Open ``http://localhost:3000`` in your browser.
+4. Open ``http://localhost:3000`` and sign in using the student account
+   details provided to you.
 
---------------
+Student App Installation
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The student landing page is available at ``/app`` and includes an Android
+installation guide. To install the Android app, download the official
+``KCH-Connect.apk`` file when it is published, open it on your device,
+allow installation from that source if Android asks, and complete the
+installation. Only install APK files from an official KCH Connect source.
+
+Project Structure
+-----------------
+
+- ``server.js`` — Express server and student portal API.
+- ``sync.js`` — Mega Cloud Storage synchronization.
+- ``frontend/`` — React single-page application.
+- ``data/`` — Local application data storage.
+- ``public/uploads/`` — Uploaded media files.
 
 License
 -------

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { useApp } from './context/AppContext';
 import Sidebar from './components/Sidebar';
 import Login from './components/Login';
@@ -8,14 +8,27 @@ import Leaves from './components/Leaves';
 import Announcements from './components/Announcements';
 import Management from './components/Management';
 import Gallery from './components/Gallery';
-import Profile from './components/Profile';
+import Students from './components/Students';
+
+const AppLanding = lazy(() => import('./components/AppLanding'));
 
 export default function App() {
-  const { currentUser, activeTab, setActiveTab, loading, toasts, syncStatus, currentDate, handleLogout } = useApp();
+  const { currentUser, activeTab, setActiveTab, loading, toasts, syncStatus, currentDate, handleLogout, refreshData } = useApp();
+  const [syncing, setSyncing] = useState(false);
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    try {
+      await refreshData();
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   // Toast notifications component
   const ToastContainer = () => (
-    <div id="toast-container" className="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+    <div id="toast-container" className="fixed top-4 right-4 z-[110] flex flex-col gap-2 pointer-events-none">
       {toasts.map(toast => (
         <div
           key={toast.id}
@@ -29,41 +42,22 @@ export default function App() {
     </div>
   );
 
-  // Mobile Bottom Nav component
-  const MobileNav = () => {
-    const navItems = [
-      { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie' },
-      { id: 'attendance', label: 'Attendance', icon: 'fa-clipboard-user' },
-      { id: 'leaves', label: 'Leaves', icon: 'fa-envelope-open-text' },
-      { id: 'announcements', label: 'Announcements', icon: 'fa-bullhorn' },
-    ];
-
-    // Add management and gallery to mobile nav if admin
-    const effectiveNav = currentUser?.role === 'admin'
-      ? [...navItems, { id: 'management', label: 'Management', icon: 'fa-user-gear' }, { id: 'gallery', label: 'Gallery', icon: 'fa-images' }]
-      : [...navItems, { id: 'gallery', label: 'Gallery', icon: 'fa-images' }];
-
+  if (window.location.pathname === '/app') {
     return (
-      <nav className="sm:hidden bg-white border-t border-gray-200 fixed bottom-0 w-full z-30 pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-        <div className="flex justify-around items-center h-16">
-          {effectiveNav.map(item => (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`flex-1 h-full flex flex-col items-center justify-center transition-colors ${
-                activeTab === item.id ? 'text-primary-600' : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              <i className={`fa-solid ${item.icon} text-xl mb-1`}></i>
-              <span className="text-[10px] font-medium">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
+      <Suspense fallback={<div className="min-h-screen animate-pulse bg-slate-50 p-8"><div className="mx-auto max-w-5xl space-y-4"><div className="h-10 w-1/2 rounded bg-slate-200" /><div className="h-64 rounded-2xl bg-slate-200" /><div className="h-32 rounded-2xl bg-slate-200" /></div></div>}>
+        <AppLanding />
+      </Suspense>
     );
-  };
+  }
 
-  if (!currentUser) return <Login />;
+  if (!currentUser) {
+    return (
+      <>
+        <Login />
+        <ToastContainer />
+      </>
+    );
+  }
 
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden bg-gray-50 text-gray-800">
@@ -71,26 +65,41 @@ export default function App() {
         <Sidebar />
 
         <main className="flex-1 flex flex-col h-full relative overflow-hidden">
-          {/* Mobile Header */}
-          <header className="sm:hidden bg-madrasa-blue h-16 border-b border-madrasa-gold/30 flex items-center justify-between px-4 z-20 shadow-md flex-shrink-0">
-            <div className="flex items-center">
-              <div className="flex items-center justify-center w-10 h-10 mr-2 bg-madrasa-blue rounded-lg p-1">
+          <header className="bg-madrasa-blue h-16 border-b border-madrasa-gold/30 flex items-center justify-between px-4 sm:px-6 z-20 shadow-md flex-shrink-0">
+            <div className="flex min-w-0 items-center pl-14 sm:pl-0">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-madrasa-blue p-1 sm:mr-2">
                 <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
               </div>
-              <span className="font-bold text-[10px] text-madrasa-lightgold uppercase leading-tight tracking-wide hidden sm:block">
-                Madrasa<br />Wajihiyah
-              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-madrasa-lightgold">KCH Connect</p>
+                <p className="hidden truncate text-[10px] text-madrasa-gold/80 sm:block">Madrasa Wajihiyah Khachroad</p>
+              </div>
             </div>
-            <button
-              onClick={() => handleLogout()}
-              className="text-red-400 bg-red-900/40 px-2 py-1.5 rounded-md text-xs font-bold ml-1"
-            >
-              <i className="fa-solid fa-power-off"></i>
-            </button>
+            <div className="flex flex-shrink-0 items-center gap-2 sm:gap-4">
+              <span className="hidden text-xs font-medium text-madrasa-lightgold/80 lg:block" aria-live="polite">{syncStatus}</span>
+              <button
+                type="button"
+                onClick={handleSync}
+                disabled={syncing || loading}
+                className="inline-flex items-center gap-2 rounded-lg border border-madrasa-gold/40 bg-madrasa-gold px-3 py-2 text-xs font-bold text-madrasa-blue transition hover:bg-yellow-400 disabled:cursor-wait disabled:opacity-70 sm:px-4 sm:text-sm"
+                aria-label="Sync and refresh application data"
+              >
+                <i className={`fa-solid fa-rotate-right ${syncing ? 'animate-spin' : ''}`} aria-hidden="true"></i>
+                <span>{syncing ? 'Syncing…' : 'Sync'}</span>
+              </button>
+              <button
+                onClick={handleLogout}
+                className="rounded-lg bg-red-900/40 px-3 py-2 text-xs font-bold text-red-200 transition hover:bg-red-800/60 sm:text-sm"
+                aria-label="Sign out"
+              >
+                <i className="fa-solid fa-power-off" aria-hidden="true"></i>
+                <span className="ml-2 hidden sm:inline">Sign out</span>
+              </button>
+            </div>
           </header>
 
           {/* Content Area */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-8 w-full max-w-6xl mx-auto pb-24 sm:pb-8 flex flex-col justify-between">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-8 w-full max-w-6xl mx-auto pb-8 flex flex-col justify-between">
             <div className="flex-1">
               {loading ? (
                 <div className="flex items-center justify-center h-full">
@@ -100,10 +109,12 @@ export default function App() {
                 <>
                   {activeTab === 'dashboard' && <Dashboard />}
                   {activeTab === 'attendance' && <Attendance />}
+                  {activeTab === 'hifz-attendance' && <Attendance hifz />}
                   {activeTab === 'leaves' && <Leaves />}
                   {activeTab === 'announcements' && <Announcements />}
                   {activeTab === 'management' && <Management />}
                   {activeTab === 'gallery' && <Gallery />}
+                  {activeTab === 'students' && <Students />}
                 </>
               )}
             </div>
@@ -118,7 +129,6 @@ export default function App() {
       </div>
 
       <ToastContainer />
-      <MobileNav />
     </div>
   );
 }

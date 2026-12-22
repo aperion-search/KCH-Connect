@@ -1,16 +1,33 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
+import CustomDropdown from './CustomDropdown';
+import ExportSelector from './ExportSelector';
 
 export default function Dashboard() {
-  const { currentUser, students, attendance, leaves, currentDate, getVisibleStudents, setActiveTab, syncStatus, updateStudent, showToast } = useApp();
+  const { currentUser, students, teachers, muhaffezin, attendance, leaves, currentDate, getVisibleStudents, setActiveTab, syncStatus, updateStudent, showToast, changePassword } = useApp();
   const visibleStudents = useMemo(() => getVisibleStudents(), [currentUser, students, getVisibleStudents]);
 
-  const userData = currentUser?.role === 'parent'
-    ? students.find(s => s.rollId === currentUser.studentId || String(s.id) === String(currentUser.studentId))
+  const userData = currentUser?.role === 'student'
+    ? students.find(s => String(s.rollId || s.id) === String(currentUser.studentId || currentUser.id))
+    : null;
+  const teacherDetails = currentUser?.role === 'teacher'
+    ? teachers.find(item => String(item.id) === String(currentUser.id))
+    : null;
+  const muhaffezDetails = currentUser?.role === 'muhaffez'
+    ? muhaffezin.find(item => String(item.id) === String(currentUser.id))
+    : null;
+  const allottedStudents = currentUser?.role === 'muhaffez' ? visibleStudents : [];
+  const studentIds = userData ? [userData.id, userData.rollId].filter(Boolean).map(String) : [];
+  const classTeacher = userData
+    ? teachers.find(item => (Array.isArray(item.assignedClasses) ? item.assignedClasses : [item.assignedClass].filter(Boolean)).map(String).includes(String(userData.grade)))
+    : null;
+  const studentMuhaffez = userData
+    ? muhaffezin.find(item => (item.studentIds || []).some(id => studentIds.includes(String(id))))
     : null;
 
   const [newPassword, setNewPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [hifzStatus, setHifzStatus] = useState(userData?.hifzStatus || '');
 
   React.useEffect(() => {
@@ -21,16 +38,13 @@ export default function Dashboard() {
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault();
-    if (!newPassword.trim()) {
-      showToast('Please enter a new password', 'error');
+    if (!currentPassword || !newPassword.trim()) {
+      showToast('Enter your current and new password.', 'error');
       return;
     }
-    if (userData) {
-      await updateStudent(userData.id || userData.rollId, {
-        ...userData,
-        password: newPassword
-      });
-      showToast('Password updated successfully!');
+    const changed = await changePassword(currentPassword, newPassword);
+    if (changed) {
+      setCurrentPassword('');
       setNewPassword('');
     }
   };
@@ -138,7 +152,7 @@ export default function Dashboard() {
   }).length;
 
   // Pending leaves (admin/teacher view only — teachers see only their class)
-  const pendingLeaves = currentUser?.role !== 'parent'
+  const pendingLeaves = currentUser?.role !== 'student'
     ? leaves.filter(l => {
         if (l.status !== 'Pending') return false;
         if (currentUser?.role === 'teacher') {
@@ -148,7 +162,7 @@ export default function Dashboard() {
       })
     : [];
 
-  const dashboardContent = currentUser?.role !== 'parent' ? (
+  const dashboardContent = currentUser?.role !== 'student' ? (
     <>
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 mb-8">
@@ -192,7 +206,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {currentUser?.role !== 'parent' && (
+        {currentUser?.role !== 'student' && (
           <div
             onClick={() => setActiveTab('leaves')}
             className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md hover:shadow-lg cursor-pointer"
@@ -225,7 +239,7 @@ export default function Dashboard() {
                   <p className="text-base text-gray-600 font-bold" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>{student.arabicName || '-'}</p>
                   <p className="text-sm text-gray-500">Class {student.grade} • Absent</p>
                 </div>
-                {student.phone && student.phone !== '-' && currentUser?.role !== 'parent' && (
+                {student.phone && student.phone !== '-' && currentUser?.role !== 'student' && (
                   <div className="flex items-center gap-1.5">
                     <a
                       href={`tel:${student.phone}`}
@@ -374,20 +388,12 @@ export default function Dashboard() {
           </div>
           <div>
             <label className="text-xs text-gray-500 uppercase font-semibold mb-1 block">Hifz Status (Marhala)</label>
-            <select
+            <CustomDropdown
+              options={['Marhala 1', 'Marhala 2', 'Marhala 3', 'Marhala 4', 'Marhala 5', 'Marhala 6', 'Marhala 7']}
               value={hifzStatus}
-              onChange={(e) => handleUpdateHifz(e.target.value)}
-              className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white font-semibold text-primary-700 w-full cursor-pointer"
-            >
-              <option value="">Select Marhala...</option>
-              <option value="Marhala 1">Marhala 1</option>
-              <option value="Marhala 2">Marhala 2</option>
-              <option value="Marhala 3">Marhala 3</option>
-              <option value="Marhala 4">Marhala 4</option>
-              <option value="Marhala 5">Marhala 5</option>
-              <option value="Marhala 6">Marhala 6</option>
-              <option value="Marhala 7">Marhala 7</option>
-            </select>
+              onChange={handleUpdateHifz}
+              placeholder="Select Marhala..."
+            />
           </div>
           <div className="col-span-full">
             <p className="text-xs text-gray-500 uppercase font-semibold mb-1">Arabic Name</p>
@@ -395,13 +401,38 @@ export default function Dashboard() {
               {userData?.arabicName || currentUser?.details?.arabicName || '-'}
             </p>
           </div>
+          <div className="col-span-full grid gap-4 sm:grid-cols-2 border-t border-gray-100 pt-4">
+            <section className="rounded-xl bg-gray-50 p-4">
+              <h3 className="font-semibold text-gray-800">Class Teacher</h3>
+              <p className="mt-1 text-sm text-gray-700">{classTeacher?.name || 'Not listed'}</p>
+              {classTeacher?.phone && <a className="text-sm text-primary-700 hover:underline" href={`tel:${classTeacher.phone}`}>{classTeacher.phone}</a>}
+              {!classTeacher?.phone && <p className="text-sm text-gray-500">Contact number not listed</p>}
+            </section>
+            <section className="rounded-xl bg-gray-50 p-4">
+              <h3 className="font-semibold text-gray-800">Muhaffiz</h3>
+              <p className="mt-1 text-sm text-gray-700">{studentMuhaffez?.name || 'Not allotted'}</p>
+              {studentMuhaffez?.phone && <a className="text-sm text-primary-700 hover:underline" href={`tel:${studentMuhaffez.phone}`}>{studentMuhaffez.phone}</a>}
+              {!studentMuhaffez?.phone && <p className="text-sm text-gray-500">Contact number not listed</p>}
+            </section>
+          </div>
 
           <div className="col-span-full pt-4 border-t border-gray-100">
             <h3 className="text-base font-semibold text-gray-800 mb-3">Change Password</h3>
             <form onSubmit={handleUpdatePassword} className="flex flex-col sm:flex-row gap-3">
               <input
                 type="password"
-                placeholder="Enter new password (e.g. 515253)"
+                required
+                autoComplete="current-password"
+                placeholder="Current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="px-4 py-2 border border-gray-200 rounded-lg text-sm flex-1"
+              />
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                placeholder="New password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="px-4 py-2 border border-gray-200 rounded-lg text-sm flex-1"
@@ -432,9 +463,89 @@ export default function Dashboard() {
             </span>
           </p>
         </div>
+        {currentUser?.role !== 'student' && (
+          <ExportSelector
+            title="Export Data"
+            defaultType={currentUser?.role === 'teacher' ? 'attendance' : 'students'}
+            types={['students', 'teachers', 'muhaffezin', 'attendance', 'hifz-attendance', 'leaves', 'gallery', 'announcements']}
+          />
+        )}
       </div>
 
       {dashboardContent}
+
+      {currentUser?.role !== 'student' && (
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6">
+          <h2 className="font-semibold text-gray-800 mb-4">
+            <i className="fa-solid fa-id-card mr-2 text-primary-600"></i>Account Details
+          </h2>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+            <div><dt className="text-gray-500">Name</dt><dd className="font-semibold text-gray-900">{currentUser?.name || teacherDetails?.name || muhaffezDetails?.name || 'Administrator'}</dd></div>
+            <div><dt className="text-gray-500">Login ID</dt><dd className="font-semibold text-gray-900">{currentUser?.id || '-'}</dd></div>
+            <div><dt className="text-gray-500">Role</dt><dd className="font-semibold text-gray-900 capitalize">{currentUser?.role === 'muhaffez' ? 'Muhaffiz Kiram' : currentUser?.role}</dd></div>
+            {teacherDetails && (
+              <>
+                <div><dt className="text-gray-500">Phone</dt><dd className="font-semibold text-gray-900">{teacherDetails.phone || '-'}</dd></div>
+                <div><dt className="text-gray-500">Email</dt><dd className="font-semibold text-gray-900">{teacherDetails.email || '-'}</dd></div>
+                <div><dt className="text-gray-500">Assigned Classes</dt><dd className="font-semibold text-gray-900">{(Array.isArray(teacherDetails.assignedClasses) ? teacherDetails.assignedClasses : [teacherDetails.assignedClass].filter(Boolean)).join(', ') || '-'}</dd></div>
+              </>
+            )}
+            {muhaffezDetails && (
+              <>
+                <div><dt className="text-gray-500">Phone</dt><dd className="font-semibold text-gray-900">{muhaffezDetails.phone || '-'}</dd></div>
+                <div><dt className="text-gray-500">Allotted Students</dt><dd className="font-semibold text-gray-900">{allottedStudents.length}</dd></div>
+              </>
+            )}
+          </dl>
+          {currentUser?.role === 'muhaffez' && (
+            <div className="mt-6 border-t border-gray-100 pt-4">
+              <h3 className="font-semibold text-gray-800 mb-3">My Students</h3>
+              {allottedStudents.length ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {allottedStudents.map(student => (
+                    <article key={student.id || student.rollId} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                      <h4 className="font-semibold text-gray-900">{student.name || '-'}</h4>
+                      <p className="text-sm text-gray-600">ITS ID: {student.rollId || student.id || '-'}</p>
+                      <p className="text-sm text-gray-600">Class: {student.grade || '-'}{student.division ? ` / ${student.division}` : ''}</p>
+                      <p className="text-sm text-gray-600">Phone: {student.phone || student.contactNos || '-'}</p>
+                      <p className="text-sm text-gray-600">Email: {student.email || '-'}</p>
+                      <p className="text-sm text-gray-600">Gender: {student.gender || '-'}</p>
+                      <p className="text-sm text-gray-600">Hifz: {student.hifzStatus || '-'}</p>
+                      {student.arabicName && <p className="mt-1 text-lg font-semibold text-gray-800" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>{student.arabicName}</p>}
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="text-sm text-gray-500">No students are currently allotted to your account.</p>}
+            </div>
+          )}
+          <div className="mt-6 border-t border-gray-100 pt-4">
+            <h3 className="text-base font-semibold text-gray-800 mb-3">Change your password</h3>
+            <form onSubmit={handleUpdatePassword} className="flex flex-col gap-3 sm:flex-row">
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="Current password"
+                value={currentPassword}
+                onChange={event => setCurrentPassword(event.target.value)}
+                className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm"
+              />
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                placeholder="New password"
+                value={newPassword}
+                onChange={event => setNewPassword(event.target.value)}
+                className="flex-1 rounded-lg border border-gray-200 px-4 py-2 text-sm"
+              />
+              <button type="submit" className="whitespace-nowrap rounded-lg bg-primary-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                Update Password
+              </button>
+            </form>
+          </div>
+        </section>
+      )}
 
     </div>
   );

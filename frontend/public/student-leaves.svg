@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="520" viewBox="0 0 720 520">
+  <rect width="720" height="520" fill="#f5f3ff"/>
+  <rect x="182" y="24" width="356" height="472" rx="28" fill="#0f172a"/>
+  <rect x="195" y="52" width="330" height="430" rx="18" fill="#f8fafc"/>
+  <rect x="195" y="52" width="330" height="84" rx="18" fill="#064e3b"/>
+  <text x="220" y="91" fill="#fff" font-family="Arial,sans-serif" font-size="16" font-weight="700">Leave applications</text>
+  <text x="220" y="116" fill="#d1fae5" font-family="Arial,sans-serif" font-size="12">Review your requests</text>
+  <rect x="215" y="157" width="290" height="111" rx="13" fill="#fff" stroke="#e2e8f0"/>
+  <text x="232" y="184" fill="#0f172a" font-family="Arial,sans-serif" font-size="13" font-weight="700">Medical leave</text>
+  <text x="232" y="205" fill="#64748b" font-family="Arial,sans-serif" font-size="11">12 Oct – 13 Oct</text>
+  <text x="232" y="234" fill="#475569" font-family="Arial,sans-serif" font-size="11">Status</text>
+  <rect x="378" y="217" width="108" height="30" rx="15" fill="#dcfce7"/>
+  <text x="432" y="237" fill="#166534" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle">Approved</text>
+  <rect x="215" y="282" width="290" height="111" rx="13" fill="#fff" stroke="#e2e8f0"/>
+  <text x="232" y="309" fill="#0f172a" font-family="Arial,sans-serif" font-size="13" font-weight="700">Family function</text>
+  <text x="232" y="330" fill="#64748b" font-family="Arial,sans-serif" font-size="11">21 Oct – 21 Oct</text>
+  <text x="232" y="359" fill="#475569" font-family="Arial,sans-serif" font-size="11">Status</text>
+  <rect x="378" y="342" width="108" height="30" rx="15" fill="#fef3c7"/>
+  <text x="432" y="362" fill="#92400e" font-family="Arial,sans-serif" font-size="11" font-weight="700" text-anchor="middle">Pending</text>
+  <rect x="215" y="408" width="290" height="48" rx="12" fill="#047857"/>
+  <text x="360" y="438" fill="#fff" font-family="Arial,sans-serif" font-size="13" font-weight="700" text-anchor="middle">+ New leave request</text>
+</svg>

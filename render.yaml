@@ -12,3 +12,33 @@ services:
         sync: false
       - key: MEGA_PASSWORD
         sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: AUTH_TOKEN_SECRET
+        sync: false
+      - key: ADMIN_RECOVERY_KEY
+        sync: false
+      - key: DEFAULT_MUHAFFEZ_PASSWORD
+        sync: false
+      - key: DEFAULT_TEACHER_PASSWORD
+        sync: false
+      - key: BASE_URL
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_SECURE
+        sync: false
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_SENDER
+        sync: false
+      - key: EMAIL_REPLY_TO
+        sync: false
