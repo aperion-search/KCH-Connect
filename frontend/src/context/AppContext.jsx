@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
+
+if (Capacitor.isNativePlatform()) {
+  axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL || 'https://kch-connect-0dvm.onrender.com';
+}
 
 axios.interceptors.request.use(config => {
   const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
@@ -36,7 +41,14 @@ export const AppProvider = ({ children }) => {
     }, 3000);
   };
 
-  const fetchData = async () => {
+  const showCloudSyncResult = (recordType, action, synced) => {
+    const message = synced === false
+      ? `${recordType} ${action}, but cloud sync failed. Tap Sync to retry.`
+      : `${recordType} ${action}.`;
+    showToast(message, synced === false ? 'error' : 'success');
+  };
+
+  const fetchData = async (role = currentUser?.role) => {
     try {
       setSyncStatus('Syncing...');
       const [studRes, teachRes, muhaffezRes, attRes, hifzAttRes, leaveRes, galRes] = await Promise.all([
@@ -44,7 +56,7 @@ export const AppProvider = ({ children }) => {
         axios.get('/api/teachers'),
         axios.get('/api/muhaffezin'),
         axios.get('/api/attendance'),
-        axios.get('/api/hifz-attendance'),
+        role === 'teacher' ? Promise.resolve({ data: {} }) : axios.get('/api/hifz-attendance'),
         axios.get('/api/leaves'),
         axios.get('/api/gallery')
       ]);
@@ -60,8 +72,13 @@ export const AppProvider = ({ children }) => {
       return true;
     } catch (err) {
       console.error('Failed to fetch data:', err);
-      setSyncStatus('Offline / Sync Error');
-      showToast('Failed to load records from backend.', 'error');
+      const endpoint = err.config?.url;
+      const status = err.response?.status;
+      const errorDetail = endpoint
+        ? `${endpoint}${status ? ` (HTTP ${status})` : ' (network error)'}`
+        : 'Failed to load records from backend';
+      setSyncStatus(endpoint ? `Sync Error: ${errorDetail}` : 'Offline / Sync Error');
+      showToast(`Sync failed: ${errorDetail}.`, 'error');
       return false;
     } finally {
       setLoading(false);
@@ -78,10 +95,14 @@ export const AppProvider = ({ children }) => {
       localStorage.removeItem('saved_login_pass');
       setCurrentUser(response.data.user);
       showToast(`Welcome, ${response.data.user.name}!`);
-      await fetchData();
+      await fetchData(response.data.user.role);
       return true;
     } catch (error) {
-      showToast(error.response?.data?.error || 'Invalid credentials. Please try again.', 'error');
+      const message = error.response?.data?.error ||
+        (error.request
+          ? 'Unable to reach the server. Check your internet connection and try again.'
+          : 'Unable to sign in. Please try again.');
+      showToast(message, 'error');
       return false;
     }
   };
@@ -107,7 +128,7 @@ export const AppProvider = ({ children }) => {
     axios.get('/api/auth/me')
       .then(response => {
         setCurrentUser(response.data);
-        return fetchData();
+        return fetchData(response.data.role);
       })
       .catch(() => {
         handleLogout();
@@ -289,7 +310,7 @@ export const AppProvider = ({ children }) => {
     try {
       const res = await axios.post('/api/teachers', teacher);
       setTeachers(prev => [...prev, res.data.teacher]);
-      showToast('Teacher added!');
+      showCloudSyncResult('Teacher', 'added', res.data.synced);
       return true;
     } catch (e) {
       showToast(e.response?.data?.error || 'Failed to add teacher', 'error');
@@ -301,7 +322,7 @@ export const AppProvider = ({ children }) => {
     try {
       const res = await axios.put(`/api/teachers/${id}`, updated);
       setTeachers(prev => prev.map(t => String(t.id) === String(id) ? res.data.teacher : t));
-      showToast('Teacher updated!');
+      showCloudSyncResult('Teacher', 'updated', res.data.synced);
       return true;
     } catch (e) {
       showToast(e.response?.data?.error || 'Failed to update teacher', 'error');
@@ -311,9 +332,9 @@ export const AppProvider = ({ children }) => {
 
   const deleteTeacher = async (id) => {
     try {
-      await axios.delete(`/api/teachers/${id}`);
+      const res = await axios.delete(`/api/teachers/${id}`);
       setTeachers(prev => prev.filter(t => String(t.id) !== String(id)));
-      showToast('Teacher removed!');
+      showCloudSyncResult('Teacher', 'removed', res.data.synced);
       return true;
     } catch (e) {
       showToast(e.response?.data?.error || 'Failed to remove teacher', 'error');
@@ -325,8 +346,7 @@ export const AppProvider = ({ children }) => {
     try {
       const response = await axios.post('/api/muhaffezin', muhaffez);
       setMuhaffezin(prev => [...prev, response.data.muhaffez]);
-      if (response.data.unmatched.length) showToast(`Unknown ITS IDs kept for review: ${response.data.unmatched.join(', ')}`, 'error');
-      else showToast('Muhaffiz added.');
+      showCloudSyncResult('Muhaffiz', 'added', response.data.synced);
       return true;
     } catch (error) {
       showToast(error.response?.data?.error || 'Failed to add Muhaffiz.', 'error');
@@ -338,8 +358,7 @@ export const AppProvider = ({ children }) => {
     try {
       const response = await axios.put(`/api/muhaffezin/${encodeURIComponent(id)}`, updated);
       setMuhaffezin(prev => prev.map(item => String(item.id) === String(id) ? response.data.muhaffez : item));
-      if (response.data.unmatched.length) showToast(`Unknown ITS IDs kept for review: ${response.data.unmatched.join(', ')}`, 'error');
-      else showToast('Muhaffiz updated.');
+      showCloudSyncResult('Muhaffiz', 'updated', response.data.synced);
       return true;
     } catch (error) {
       showToast(error.response?.data?.error || 'Failed to update Muhaffiz.', 'error');
@@ -349,9 +368,9 @@ export const AppProvider = ({ children }) => {
 
   const deleteMuhaffez = async (id) => {
     try {
-      await axios.delete(`/api/muhaffezin/${encodeURIComponent(id)}`);
+      const response = await axios.delete(`/api/muhaffezin/${encodeURIComponent(id)}`);
       setMuhaffezin(prev => prev.filter(item => String(item.id) !== String(id)));
-      showToast('Muhaffiz removed.');
+      showCloudSyncResult('Muhaffiz', 'removed', response.data.synced);
       return true;
     } catch (error) {
       showToast(error.response?.data?.error || 'Failed to remove Muhaffiz.', 'error');
@@ -384,8 +403,10 @@ export const AppProvider = ({ children }) => {
       list = students.filter(s => String(s.rollId || s.id) === String(currentUser.studentId || currentUser.id));
     } else if (currentUser.role === 'muhaffez') {
       const muhaffez = muhaffezin.find(item => String(item.id) === String(currentUser.id));
-      const ids = new Set((muhaffez?.studentIds || []).map(String));
-      list = students.filter(student => ids.has(String(student.id)) || ids.has(String(student.rollId)));
+      const ids = new Set((muhaffez?.studentIds || []).map(value => String(value ?? '').trim()));
+      list = students.filter(student =>
+        ids.has(String(student.id ?? '').trim()) || ids.has(String(student.rollId ?? '').trim())
+      );
     }
     return sortStudents(list);
   }, [currentUser, students, teachers, muhaffezin]);

@@ -37,7 +37,8 @@ export default function Management() {
   const [editingItem, setEditingItem] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [muhaffezForm, setMuhaffezForm] = useState({ id: '', name: '', phone: '', studentIds: '' });
+  const [muhaffezForm, setMuhaffezForm] = useState({ id: '', name: '', phone: '', studentIds: [] });
+  const [muhaffezStudentSearch, setMuhaffezStudentSearch] = useState('');
   const [importType, setImportType] = useState('students');
   const [passwordDialog, setPasswordDialog] = useState(null);
   const [managedPassword, setManagedPassword] = useState('');
@@ -95,6 +96,22 @@ export default function Management() {
     const term = searchTerm.trim().toLowerCase();
     return muhaffezin.filter(item => !term || [item.id, item.name, item.phone, ...(item.studentIds || [])].some(value => String(value || '').toLowerCase().includes(term)));
   }, [muhaffezin, searchTerm]);
+
+  const validMuhaffezStudentIds = useMemo(() => new Set(
+    students.flatMap(student => [student.id, student.rollId])
+      .map(value => String(value ?? '').trim())
+      .filter(Boolean)
+  ), [students]);
+  const unmatchedMuhaffezStudentIds = muhaffezForm.studentIds.filter(id => !validMuhaffezStudentIds.has(String(id).trim()));
+  const filteredMuhaffezStudents = useMemo(() => {
+    const term = muhaffezStudentSearch.trim().toLowerCase();
+    return sortedStudents.filter(student => !term || [
+      student.name,
+      student.rollId,
+      student.id,
+      student.grade
+    ].some(value => String(value ?? '').toLowerCase().includes(term)));
+  }, [sortedStudents, muhaffezStudentSearch]);
 
   // Student Management State
   const [studentForm, setStudentForm] = useState({
@@ -176,14 +193,15 @@ export default function Management() {
   };
 
   const resetMuhaffezForm = () => {
-    setMuhaffezForm({ id: '', name: '', phone: '', studentIds: '' });
+    setMuhaffezForm({ id: '', name: '', phone: '', studentIds: [] });
+    setMuhaffezStudentSearch('');
     setIsEditing(false);
     setEditingItem(null);
   };
 
   const handleMuhaffezSubmit = async (event) => {
     event.preventDefault();
-    const ids = [...new Set(muhaffezForm.studentIds.split(',').map(value => value.trim()).filter(Boolean))];
+    const ids = [...new Set(muhaffezForm.studentIds.map(value => String(value).trim()).filter(Boolean))];
     const payload = { ...muhaffezForm, studentIds: ids };
     const saved = isEditing
       ? await updateMuhaffez(editingItem.id, payload)
@@ -685,10 +703,65 @@ export default function Management() {
             <input type="tel" value={muhaffezForm.phone} onChange={event => setMuhaffezForm({ ...muhaffezForm, phone: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
           </label>
         </div>
-        <label className="block text-sm font-medium text-gray-700">Student ITS IDs (comma-separated)
-          <textarea rows="3" value={muhaffezForm.studentIds} onChange={event => setMuhaffezForm({ ...muhaffezForm, studentIds: event.target.value })} placeholder="20451234, 20451235, 20451236" className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
-        </label>
-        <p className="text-xs text-gray-500">IDs are trimmed and deduplicated. Unmatched IDs are preserved and reported for correction.</p>
+        <div>
+          <label htmlFor="muhaffez-student-search" className="block text-sm font-medium text-gray-700">Allotted students</label>
+          <input
+            id="muhaffez-student-search"
+            type="search"
+            value={muhaffezStudentSearch}
+            onChange={event => setMuhaffezStudentSearch(event.target.value)}
+            placeholder="Search by name, ITS ID, or class"
+            className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg"
+          />
+          <p className="mt-1 text-xs text-gray-500">{muhaffezForm.studentIds.length} student(s) selected</p>
+        </div>
+        {unmatchedMuhaffezStudentIds.length > 0 && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+            <p>These saved IDs do not match current students. Remove them, then select the correct students below.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {unmatchedMuhaffezStudentIds.map(id => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setMuhaffezForm(current => ({
+                    ...current,
+                    studentIds: current.studentIds.filter(value => String(value).trim() !== String(id).trim())
+                  }))}
+                  className="rounded border border-amber-400 px-2 py-1 text-xs hover:bg-amber-100"
+                >
+                  Remove {id}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200">
+          {filteredMuhaffezStudents.map(student => {
+            const studentIds = [student.id, student.rollId].map(value => String(value ?? '').trim()).filter(Boolean);
+            const assignmentId = String(student.rollId || student.id).trim();
+            const selected = muhaffezForm.studentIds.some(id => studentIds.includes(String(id).trim()));
+            return (
+              <label key={assignmentId} className="flex cursor-pointer items-center gap-3 border-b border-gray-100 px-3 py-2 last:border-b-0 hover:bg-gray-50">
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={event => setMuhaffezForm(current => {
+                    const selectedIds = current.studentIds.filter(id => !studentIds.includes(String(id).trim()));
+                    if (event.target.checked) selectedIds.push(assignmentId);
+                    return { ...current, studentIds: selectedIds };
+                  })}
+                  className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-gray-800">{student.name}</span>
+                  <span className="text-xs text-gray-500">ITS ID: {student.rollId || student.id} · Class: {student.grade || '-'}</span>
+                </span>
+              </label>
+            );
+          })}
+          {filteredMuhaffezStudents.length === 0 && <p className="p-3 text-sm text-gray-500">No students match this search.</p>}
+        </div>
+        <p className="text-xs text-gray-500">Select the student records here so their ITS IDs are saved correctly.</p>
         <div className="flex gap-3">
           <button type="submit" className="px-6 py-2.5 bg-primary-600 text-white rounded-lg font-medium">{isEditing ? 'Update Muhaffiz' : 'Add Muhaffiz'}</button>
           {isEditing && <button type="button" onClick={resetMuhaffezForm} className="px-6 py-2.5 bg-gray-200 rounded-lg">Cancel</button>}
@@ -928,7 +1001,8 @@ export default function Management() {
                   <div className="flex justify-center gap-2">
                     <button
                       onClick={() => {
-                        setMuhaffezForm({ id: item.id, name: item.name, phone: item.phone || '', studentIds: (item.studentIds || []).join(', ') });
+                        setMuhaffezForm({ id: item.id, name: item.name, phone: item.phone || '', studentIds: (item.studentIds || []).map(String) });
+                        setMuhaffezStudentSearch('');
                         setEditingItem(item);
                         setIsEditing(true);
                       }}

@@ -74,6 +74,19 @@ function getAllStorageFiles(storage) {
     return Array.isArray(rawFiles) ? rawFiles : Object.values(rawFiles);
 }
 
+function isInTrash(file, storage) {
+    let current = file;
+    while (current) {
+        if (current === storage.trash) return true;
+        current = current.parent;
+    }
+    return false;
+}
+
+function getActiveStorageFiles(storage) {
+    return getAllStorageFiles(storage).filter(file => !isInTrash(file, storage));
+}
+
 function getFileName(file) {
     if (!file) return '';
     return typeof file.name === 'function' ? file.name() : (file.name || '');
@@ -101,7 +114,7 @@ async function uploadDataFiles(entries) {
     for (const { type, data } of entries) {
         const fileName = `${type}.json`;
         const buffer = Buffer.from(JSON.stringify(data, null, 2), 'utf8');
-        const existingFiles = getAllStorageFiles(storage)
+        const existingFiles = getActiveStorageFiles(storage)
             .filter(file => !isFileDirectory(file) && getFileName(file) === fileName);
 
         for (const file of existingFiles) {
@@ -152,7 +165,7 @@ async function loadDataFromMega(type) {
     try {
         return await withMegaRetry(async () => {
             const storage = await getMegaStorage();
-            const allFiles = getAllStorageFiles(storage);
+            const allFiles = getActiveStorageFiles(storage);
             const targetFile = allFiles.find(f => !isFileDirectory(f) && getFileName(f) === `${type}.json`);
             if (!targetFile) return null;
 
@@ -188,7 +201,7 @@ async function loadDataFromMegaBatch(types) {
     }
 
     const storage = await getMegaStorage();
-    const allFiles = getAllStorageFiles(storage);
+    const allFiles = getActiveStorageFiles(storage);
     const results = await Promise.all(types.map(async type => {
         const targetFile = allFiles.find(file => !isFileDirectory(file) && getFileName(file) === `${type}.json`);
         if (!targetFile) return [type, null];

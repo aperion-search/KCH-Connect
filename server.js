@@ -127,6 +127,32 @@ function studentIdentifiersConflict(students, id, rollId, exceptIndex = -1) {
     );
 }
 
+function normalizeMuhaffezStudentIds(studentIds, students) {
+    const validIds = new Set(students
+        .flatMap(student => [student.id, student.rollId])
+        .map(value => String(value ?? '').trim())
+        .filter(Boolean));
+    const normalized = [...new Set((Array.isArray(studentIds) ? studentIds : [])
+        .map(value => String(value ?? '').trim())
+        .filter(Boolean))];
+    return {
+        normalized,
+        unmatched: normalized.filter(id => !validIds.has(id))
+    };
+}
+
+function teacherAssignedClasses(teacher) {
+    const assignedClasses = Array.isArray(teacher?.assignedClasses)
+        ? teacher.assignedClasses
+        : teacher?.assignedClasses == null
+            ? []
+            : String(teacher.assignedClasses).split(',');
+    const classes = assignedClasses.length
+        ? assignedClasses
+        : [teacher?.assignedClass].filter(Boolean);
+    return classes.map(value => String(value ?? '').trim()).filter(Boolean);
+}
+
 function loginIdentifierTaken(ids) {
     const requestedIds = new Set(ids.map(value => String(value || '').trim()).filter(Boolean));
     if (requestedIds.has(String(process.env.ADMIN_ID || 'admin'))) return true;
@@ -280,13 +306,15 @@ function visibleStudentsFor(user, students, teachers, muhaffezin) {
     }
     if (user.role === 'teacher') {
         const teacher = teachers.find(item => String(item.id) === String(user.id));
-        const classes = teacher?.assignedClasses || (teacher?.assignedClass ? [teacher.assignedClass] : []);
-        return students.filter(student => classes.map(String).includes(String(student.grade)));
+        const classes = teacherAssignedClasses(teacher);
+        return students.filter(student => classes.includes(String(student.grade ?? '').trim()));
     }
     if (user.role === 'muhaffez') {
         const muhaffez = muhaffezin.find(item => String(item.id) === String(user.id));
-        const ids = new Set((muhaffez?.studentIds || []).map(String));
-        return students.filter(student => ids.has(String(student.id)) || ids.has(String(student.rollId)));
+        const ids = new Set((muhaffez?.studentIds || []).map(value => String(value ?? '').trim()));
+        return students.filter(student =>
+            ids.has(String(student.id ?? '').trim()) || ids.has(String(student.rollId ?? '').trim())
+        );
     }
     return [];
 }
@@ -703,7 +731,7 @@ app.get('/api/teachers', (req, res) => {
     if (req.user.role === 'teacher') return res.json(teachers.filter(item => String(item.id) === req.user.id));
     if (req.user.role === 'student') {
         const student = readJSON(STUDENTS_FILE, []).find(item => String(item.rollId || item.id) === req.user.id);
-        return res.json(teachers.filter(item => (item.assignedClasses || [item.assignedClass]).map(String).includes(String(student?.grade))));
+        return res.json(teachers.filter(item => teacherAssignedClasses(item).includes(String(student?.grade ?? '').trim())));
     }
     res.json([]);
 });
@@ -753,11 +781,11 @@ app.post('/api/teachers', async (req, res) => {
         return res.status(500).json({ error: 'Teacher was saved, but login credentials could not be initialized. Ask an admin to set or reset the password.' });
     }
 
-    syncData('teachers', teachers);
-    res.status(201).json({ success: true, teacher: newTeacher });
+    const synced = await syncData('teachers', teachers);
+    res.status(201).json({ success: true, teacher: newTeacher, synced });
 });
 
-app.put('/api/teachers/:id', (req, res) => {
+app.put('/api/teachers/:id', async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
     const { id } = req.params;
     const updatedData = req.body;
@@ -777,14 +805,14 @@ app.put('/api/teachers/:id', (req, res) => {
     teachers[index] = { ...teachers[index], ...updatedData };
 
     if (writeJSON(TEACHERS_FILE, teachers)) {
-        syncData('teachers', teachers);
-        res.json({ success: true, teacher: teachers[index] });
+        const synced = await syncData('teachers', teachers);
+        res.json({ success: true, teacher: teachers[index], synced });
     } else {
         res.status(500).json({ error: 'Failed to update teacher.' });
     }
 });
 
-app.delete('/api/teachers/:id', (req, res) => {
+app.delete('/api/teachers/:id', async (req, res) => {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
     const { id } = req.params;
     let teachers = readJSON(TEACHERS_FILE, []);
@@ -795,12 +823,12 @@ app.delete('/api/teachers/:id', (req, res) => {
     }
 
     if (writeJSON(TEACHERS_FILE, filtered)) {
-        syncData('teachers', filtered);
+        const synced = await syncData('teachers', filtered);
         const credentials = readJSON(CREDENTIALS_FILE, { accounts: {}, audit: [] });
         delete credentials.accounts[credentialKey('teacher', id)];
         writeJSON(CREDENTIALS_FILE, credentials);
         syncData('credentials', credentials);
-        res.json({ success: true, message: 'Teacher deleted successfully.' });
+        res.json({ success: true, message: 'Teacher deleted successfully.', synced });
     } else {
         res.status(500).json({ error: 'Failed to delete teacher.' });
     }
@@ -833,22 +861,23 @@ app.post('/api/muhaffezin', requireRole('admin'), async (req, res) => {
         return res.status(409).json({ error: 'Muhaffiz ID is already used by another account.' });
     }
     const students = readJSON(STUDENTS_FILE, []);
-    const validIds = new Set(students.map(student => String(student.rollId)));
-    const normalized = [...new Set((Array.isArray(studentIds) ? studentIds : []).map(value => String(value).trim()).filter(Boolean))];
-    const unmatched = normalized.filter(value => !validIds.has(value));
+    const { normalized, unmatched } = normalizeMuhaffezStudentIds(studentIds, students);
+    if (unmatched.length) {
+        return res.status(400).json({ error: `Unknown student ID(s): ${unmatched.join(', ')}.` });
+    }
     const muhaffez = { id: normalizedId, name: String(name).trim(), phone, studentIds: normalized };
     muhaffezin.push(muhaffez);
     if (!writeJSON(MUHAFFEZIN_FILE, muhaffezin)) return res.status(500).json({ error: 'Failed to save Muhaffez.' });
-    syncData('muhaffezin', muhaffezin);
+    const synced = await syncData('muhaffezin', muhaffezin);
     const credentials = await ensureCredentialStore();
     const hashed = await hashPassword(DEFAULT_MUHAFFEZ_PASSWORD);
     credentials.accounts[credentialKey('muhaffez', muhaffez.id)] = { ...hashed, version: 1 };
     if (!writeJSON(CREDENTIALS_FILE, credentials)) return res.status(500).json({ error: 'Muhaffez saved but failed to initialize its password.' });
     syncData('credentials', credentials);
-    res.status(201).json({ success: true, muhaffez, unmatched });
+    res.status(201).json({ success: true, muhaffez, synced });
 });
 
-app.put('/api/muhaffezin/:id', requireRole('admin'), (req, res) => {
+app.put('/api/muhaffezin/:id', requireRole('admin'), async (req, res) => {
     if (Object.prototype.hasOwnProperty.call(req.body || {}, 'password')) {
         return res.status(400).json({ error: 'Use the configured default reset to change a Muhaffiz password.' });
     }
@@ -857,9 +886,10 @@ app.put('/api/muhaffezin/:id', requireRole('admin'), (req, res) => {
     const index = muhaffezin.findIndex(item => String(item.id) === id);
     if (index < 0) return res.status(404).json({ error: 'Muhaffez not found.' });
     const students = readJSON(STUDENTS_FILE, []);
-    const validIds = new Set(students.map(student => String(student.rollId)));
-    const normalized = [...new Set((Array.isArray(req.body.studentIds) ? req.body.studentIds : []).map(value => String(value).trim()).filter(Boolean))];
-    const unmatched = normalized.filter(value => !validIds.has(value));
+    const { normalized, unmatched } = normalizeMuhaffezStudentIds(req.body.studentIds, students);
+    if (unmatched.length) {
+        return res.status(400).json({ error: `Unknown student ID(s): ${unmatched.join(', ')}.` });
+    }
     muhaffezin[index] = {
         ...muhaffezin[index],
         name: req.body.name === undefined ? muhaffezin[index].name : String(req.body.name).trim(),
@@ -867,22 +897,22 @@ app.put('/api/muhaffezin/:id', requireRole('admin'), (req, res) => {
         studentIds: normalized
     };
     if (!writeJSON(MUHAFFEZIN_FILE, muhaffezin)) return res.status(500).json({ error: 'Failed to update Muhaffez.' });
-    syncData('muhaffezin', muhaffezin);
-    res.json({ success: true, muhaffez: muhaffezin[index], unmatched });
+    const synced = await syncData('muhaffezin', muhaffezin);
+    res.json({ success: true, muhaffez: muhaffezin[index], synced });
 });
 
-app.delete('/api/muhaffezin/:id', requireRole('admin'), (req, res) => {
+app.delete('/api/muhaffezin/:id', requireRole('admin'), async (req, res) => {
     const id = String(req.params.id);
     const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
     const filtered = muhaffezin.filter(item => String(item.id) !== id);
     if (filtered.length === muhaffezin.length) return res.status(404).json({ error: 'Muhaffez not found.' });
     if (!writeJSON(MUHAFFEZIN_FILE, filtered)) return res.status(500).json({ error: 'Failed to delete Muhaffez.' });
-    syncData('muhaffezin', filtered);
+    const synced = await syncData('muhaffezin', filtered);
     const credentials = readJSON(CREDENTIALS_FILE, { accounts: {}, audit: [] });
     delete credentials.accounts[credentialKey('muhaffez', id)];
     writeJSON(CREDENTIALS_FILE, credentials);
     syncData('credentials', credentials);
-    res.json({ success: true });
+    res.json({ success: true, synced });
 });
 
 // --- Email Notification Setup ---
@@ -980,6 +1010,7 @@ app.post('/api/attendance', (req, res) => {
 });
 
 app.get('/api/hifz-attendance', (req, res) => {
+    if (req.user.role === 'teacher') return res.json({});
     if (!['admin', 'student', 'muhaffez'].includes(req.user.role)) return res.status(403).json({ error: 'Hifz attendance is not available for this role.' });
     const data = readJSON(HIFZ_ATTENDANCE_FILE, {});
     let visible = attendanceTargetsFor(req.user, 'students');
@@ -1234,7 +1265,7 @@ function exportData(type, user, filters = {}) {
         if (user.role === 'teacher') return teachers.filter(item => String(item.id) === user.id);
         if (user.role === 'student') {
             const student = students[0];
-            return teachers.filter(item => (item.assignedClasses || [item.assignedClass]).map(String).includes(String(student?.grade)));
+            return teachers.filter(item => teacherAssignedClasses(item).includes(String(student?.grade ?? '').trim()));
         }
         return [];
     }
@@ -1444,7 +1475,7 @@ app.post('/api/refresh', async (req, res) => {
     if (!process.env.MEGA_EMAIL || !process.env.MEGA_PASSWORD) {
         return res.status(503).json({ error: 'Mega Cloud Storage is not configured.' });
     }
-    const types = ['students', 'teachers', 'muhaffezin', 'attendance', 'hifz-attendance', 'leaves', 'gallery', 'announcements'];
+    const types = ['students', 'teachers', 'muhaffezin', 'credentials', 'attendance', 'hifz-attendance', 'leaves', 'gallery', 'announcements'];
     let remoteData;
     try {
         remoteData = await loadDataFromMegaBatch(types);
