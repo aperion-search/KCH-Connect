@@ -43,6 +43,7 @@ export default function Sidebar() {
     );
   } else if (currentUser?.role === 'muhaffez') {
     navItems.splice(1, 0,
+      { id: 'attendance', label: 'My Attendance', icon: 'fa-clipboard-user' },
       { id: 'hifz-attendance', label: 'Hifz Attendance', icon: 'fa-book-quran' },
       { id: 'leaves', label: 'Leaves', icon: 'fa-envelope-open-text' },
       { id: 'students', label: 'My Students', icon: 'fa-users' },

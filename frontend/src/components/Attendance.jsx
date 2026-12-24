@@ -8,7 +8,13 @@ export default function Attendance({ hifz = false }) {
   const { students, teachers, muhaffezin, currentUser, showToast, attendance, hifzAttendance, leaves, markAttendance: markAttendanceContext, markAllPresent: markAllPresentContext, refreshData } = useApp();
   const [attendanceView, setAttendanceView] = useState('daily');
   const [selectedGrade, setSelectedGrade] = useState('All');
-  const [targetType, setTargetType] = useState('students');
+  const [targetType, setTargetType] = useState(() =>
+    currentUser?.role === 'teacher'
+      ? 'teachers'
+      : currentUser?.role === 'muhaffez'
+        ? 'muhaffezin'
+        : 'students'
+  );
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [refreshing, setRefreshing] = useState(false);
   const [scopedAttendance, setScopedAttendance] = useState(null);
@@ -20,7 +26,8 @@ export default function Attendance({ hifz = false }) {
   const isStudent = currentUser?.role === 'student';
   const canMark = hifz
     ? ['admin', 'muhaffez'].includes(currentUser?.role)
-    : ['admin', 'teacher', 'muhaffez'].includes(currentUser?.role);
+    : (targetType === 'students' && ['admin', 'teacher', 'muhaffez'].includes(currentUser?.role))
+      || (targetType !== 'students' && currentUser?.role === 'admin');
 
   useEffect(() => {
     let active = true;
@@ -48,7 +55,13 @@ export default function Attendance({ hifz = false }) {
   const teacherAssignedClasses = teacherObj
     ? (Array.isArray(teacherObj.assignedClasses) ? teacherObj.assignedClasses : [teacherObj.assignedClass].filter(Boolean)).map(String)
     : [];
-  const attendanceTargets = targetType === 'teachers' ? teachers : targetType === 'muhaffezin' ? muhaffezin : students;
+  const attendanceTargets = hifz
+    ? students
+    : targetType === 'teachers'
+      ? teachers
+      : targetType === 'muhaffezin'
+        ? muhaffezin
+        : students;
 
   const gradesList = useMemo(() => {
     if (currentUser?.role === 'teacher') {
@@ -58,12 +71,12 @@ export default function Attendance({ hifz = false }) {
   }, [currentUser, teacherAssignedClasses, students]);
 
   useEffect(() => {
-    if (currentUser?.role === 'teacher' && teacherAssignedClasses.length > 0) {
+    if (!hifz && targetType === 'students' && currentUser?.role === 'teacher' && teacherAssignedClasses.length > 0) {
       if (!selectedGrade || selectedGrade === 'All' || !teacherAssignedClasses.includes(selectedGrade)) {
         setSelectedGrade(teacherAssignedClasses[0]);
       }
     }
-  }, [currentUser, teacherAssignedClasses, selectedGrade]);
+  }, [hifz, targetType, currentUser, teacherAssignedClasses, selectedGrade]);
 
   const gradeOrder = { '9': 1, '8': 2, '7': 3, '6': 4, '5': 5, '4': 6, '3': 7, '2': 8, '1': 9, 'ATFAAL': 10 };
 
@@ -74,11 +87,11 @@ export default function Attendance({ hifz = false }) {
         return String(s.rollId) === String(currentUser.studentId) || String(s.id) === String(currentUser.studentId);
       }
       if (currentUser?.role === 'teacher') {
-        if (teacherAssignedClasses.length > 0 && !teacherAssignedClasses.includes(String(s.grade))) {
+        if (targetType === 'students' && teacherAssignedClasses.length > 0 && !teacherAssignedClasses.includes(String(s.grade))) {
           return false;
         }
       }
-      if (selectedGrade !== 'All' && String(s.grade).trim() !== String(selectedGrade)) {
+      if (targetType === 'students' && selectedGrade !== 'All' && String(s.grade).trim() !== String(selectedGrade)) {
         return false;
       }
       return true;
@@ -348,7 +361,7 @@ export default function Attendance({ hifz = false }) {
                                 <i className="fa-solid fa-phone text-sm"></i>
                               </a>
                               <a
-                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Attendance update: ${student.name} (${student.grade || 'Class'}) was marked absent on ${date}. View attendance or submit a leave request: ${(import.meta.env.VITE_BASE_URL || window.location.origin).replace(/\/+$/, '')}/app`)}`}
+                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${student.grade ? `Class ${student.grade}` : 'your class'}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors flex items-center justify-center"

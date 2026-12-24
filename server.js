@@ -940,12 +940,12 @@ async function sendAbsentEmail(student, date) {
         return;
     }
     try {
-        const baseUrl = (process.env.BASE_URL || 'https://kch-connect.onrender.com').replace(/\/+$/, '');
-        const url = `${baseUrl}/app`;
-        const subject = `Attendance update for ${student.name} - ${date}`;
-        const text = `Dear Parent or Guardian,\n\n${student.name} (${student.grade || 'Class'}) was marked absent on ${date}.\n\nYou can view attendance and submit a leave request in KCH Connect: ${url}\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
+        const url = 'https://kch-connect-0dvm.onrender.com';
+        const studentClass = student.grade ? `Class ${student.grade}` : 'your class';
+        const subject = `📋 ABSENTEE NOTICE - ${student.name} - ${date}`;
+        const text = `📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${studentClass}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: ${url}\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
         const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-        const html = `<p>Dear Parent or Guardian,</p><p>${escapeHtml(student.name)} (${escapeHtml(student.grade || 'Class')}) was marked absent on ${escapeHtml(date)}.</p><p>View attendance or submit a leave request in <a href="${url}">KCH Connect</a>.</p><p>Regards,<br>Madrasa Wajihiyah Khachroad</p>`;
+        const html = `<p><strong>📋 ABSENTEE NOTICE</strong></p><p>Dear Parents,</p><p>Your ward, ${escapeHtml(student.name)} from ${escapeHtml(studentClass)}, was marked absent on ${escapeHtml(date)} without prior intimation.</p><p>Please note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.</p><p>Kindly submit a leave request here: <a href="${url}">${url}</a></p><p>Kindly ensure your child attends madrasa tomorrow with all pending work completed.</p><p>Regards,<br>Madrasa Wajihiyah Khachroad</p>`;
         await emailTransporter.sendMail({
             from: `"Madrasa Wajihiyah Khachroad" <${emailFrom}>`,
             sender: process.env.EMAIL_SENDER || emailFrom,
@@ -1054,7 +1054,8 @@ app.post('/api/whatsapp/send-absent', async (req, res) => {
     const students = visibleStudentsFor(req.user, readJSON(STUDENTS_FILE, []), readJSON(TEACHERS_FILE, []), readJSON(MUHAFFEZIN_FILE, []));
     const requestedIds = new Set(absentList.map(item => String(typeof item === 'object' ? item.id || item.rollId : item)));
     const drafts = students.filter(student => requestedIds.has(String(student.id)) || requestedIds.has(String(student.rollId))).map(student => {
-        const message = `Attendance update: ${student.name} was marked absent on ${targetDate}. View or submit a leave request at ${(process.env.BASE_URL || 'https://kch-connect.onrender.com').replace(/\/+$/, '')}/app`;
+        const studentClass = student.grade ? `Class ${student.grade}` : 'your class';
+        const message = `📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${studentClass}, was marked absent on ${targetDate} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
         return { studentId: student.id, phone: student.phone || student.contactNos || '', message };
     });
     res.json({ success: true, drafts });
