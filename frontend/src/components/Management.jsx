@@ -25,9 +25,13 @@ export default function Management() {
     updateTeacher,
     deleteTeacher,
     muhaffezin,
+    alumni,
     addMuhaffez,
     updateMuhaffez,
     deleteMuhaffez,
+    addAlumni,
+    updateAlumni,
+    deleteAlumni,
     managePassword,
     reloadData
   } = useApp();
@@ -37,8 +41,9 @@ export default function Management() {
   const [editingItem, setEditingItem] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [muhaffezForm, setMuhaffezForm] = useState({ id: '', name: '', phone: '', studentIds: [] });
+  const [muhaffezForm, setMuhaffezForm] = useState({ id: '', name: '', phone: '', studentIds: [], alumniIds: [] });
   const [muhaffezStudentSearch, setMuhaffezStudentSearch] = useState('');
+  const [alumniForm, setAlumniForm] = useState({ name: '', rollId: '', phone: '', email: '', gender: '', hifzStatus: '', arabicName: '', hdob: '', password: '', photo: '' });
   const [importType, setImportType] = useState('students');
   const [passwordDialog, setPasswordDialog] = useState(null);
   const [managedPassword, setManagedPassword] = useState('');
@@ -91,6 +96,12 @@ export default function Management() {
     }
     return list;
   }, [teachers, searchTerm]);
+
+  const filteredAlumni = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return alumni.filter(item => !term || [item.id, item.rollId, item.name, item.phone, item.email, item.hifzStatus]
+      .some(value => String(value || '').toLowerCase().includes(term)));
+  }, [alumni, searchTerm]);
 
   const filteredMuhaffezin = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -193,16 +204,70 @@ export default function Management() {
   };
 
   const resetMuhaffezForm = () => {
-    setMuhaffezForm({ id: '', name: '', phone: '', studentIds: [] });
+    setMuhaffezForm({ id: '', name: '', phone: '', studentIds: [], alumniIds: [] });
     setMuhaffezStudentSearch('');
     setIsEditing(false);
     setEditingItem(null);
   };
 
+  const resetAlumniForm = () => {
+    setAlumniForm({ name: '', rollId: '', phone: '', email: '', gender: '', hifzStatus: '', arabicName: '', hdob: '', password: '', photo: '' });
+    setIsEditing(false);
+    setEditingItem(null);
+  };
+
+  const handleAlumniSubmit = async event => {
+    event.preventDefault();
+    if (!alumniForm.name || !alumniForm.rollId) {
+      showToast('Alumni name and ID are required.', 'error');
+      return;
+    }
+    if (!isEditing && !alumniForm.password) {
+      showToast('Enter an initial password for the alumni account.', 'error');
+      return;
+    }
+    const targetId = editingItem?.rollId || editingItem?.id || alumniForm.rollId;
+    const payload = { ...alumniForm, id: targetId, rollId: alumniForm.rollId };
+    delete payload.password;
+    if (!isEditing) payload.initialPassword = alumniForm.password;
+    const saved = isEditing
+      ? await updateAlumni(targetId, payload)
+      : await addAlumni(payload);
+    if (saved) resetAlumniForm();
+  };
+
+  const handleAlumniEdit = person => {
+    setAlumniForm({
+      name: person.name || '',
+      rollId: person.rollId || person.id || '',
+      phone: person.phone || '',
+      email: person.email || '',
+      gender: person.gender || '',
+      hifzStatus: person.hifzStatus || '',
+      arabicName: person.arabicName || '',
+      hdob: person.hdob || '',
+      password: '',
+      photo: person.photo || ''
+    });
+    setEditingItem(person);
+    setIsEditing(true);
+  };
+
+  const handleAlumniDelete = async id => {
+    if (deleteConfirm === id) {
+      await deleteAlumni(id);
+      setDeleteConfirm(null);
+    } else {
+      setDeleteConfirm(id);
+      setTimeout(() => setDeleteConfirm(null), 3000);
+    }
+  };
+
   const handleMuhaffezSubmit = async (event) => {
     event.preventDefault();
     const ids = [...new Set(muhaffezForm.studentIds.map(value => String(value).trim()).filter(Boolean))];
-    const payload = { ...muhaffezForm, studentIds: ids };
+    const alumniIds = [...new Set((muhaffezForm.alumniIds || []).map(value => String(value).trim()).filter(Boolean))];
+    const payload = { ...muhaffezForm, studentIds: ids, alumniIds };
     const saved = isEditing
       ? await updateMuhaffez(editingItem.id, payload)
       : await addMuhaffez(payload);
@@ -243,7 +308,8 @@ export default function Management() {
     setSearchTerm('');
     if (section === 'students') resetStudentForm();
     else if (section === 'teachers') resetTeacherForm();
-    else resetMuhaffezForm();
+    else if (section === 'muhaffezin') resetMuhaffezForm();
+    else resetAlumniForm();
   };
 
   const handleImportFile = async (event) => {
@@ -690,7 +756,45 @@ export default function Management() {
         </form>
       );
     }
-    return (
+    return activeTab === 'alumni' ? (
+      <form onSubmit={handleAlumniSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label className="text-sm font-medium text-gray-700">Alumni Name *
+            <input required value={alumniForm.name} onChange={event => setAlumniForm({ ...alumniForm, name: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+          <label className="text-sm font-medium text-gray-700">Alumni Login ID *
+            <input required disabled={isEditing} value={alumniForm.rollId} onChange={event => setAlumniForm({ ...alumniForm, rollId: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+          {!isEditing && (
+            <label className="text-sm font-medium text-gray-700 sm:col-span-2">Initial password *
+              <input type="password" required value={alumniForm.password} onChange={event => setAlumniForm({ ...alumniForm, password: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+            </label>
+          )}
+          <label className="text-sm font-medium text-gray-700">Phone
+            <input type="tel" value={alumniForm.phone} onChange={event => setAlumniForm({ ...alumniForm, phone: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+          <label className="text-sm font-medium text-gray-700">Email
+            <input type="email" value={alumniForm.email} onChange={event => setAlumniForm({ ...alumniForm, email: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+          <label className="text-sm font-medium text-gray-700">Gender
+            <input value={alumniForm.gender} onChange={event => setAlumniForm({ ...alumniForm, gender: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+          <label className="text-sm font-medium text-gray-700">Hifz status
+            <CustomDropdown options={['Marhala 1', 'Marhala 2', 'Marhala 3', 'Marhala 4', 'Marhala 5', 'Marhala 6', 'Marhala 7']} value={alumniForm.hifzStatus} onChange={value => setAlumniForm({ ...alumniForm, hifzStatus: value })} placeholder="Select Marhala..." />
+          </label>
+          <label className="text-sm font-medium text-gray-700">Arabic name
+            <input value={alumniForm.arabicName} onChange={event => setAlumniForm({ ...alumniForm, arabicName: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+          <label className="text-sm font-medium text-gray-700">Date of birth
+            <input type="date" value={alumniForm.hdob} onChange={event => setAlumniForm({ ...alumniForm, hdob: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+          </label>
+        </div>
+        <div className="flex gap-3">
+          <button type="submit" className="px-6 py-2.5 bg-primary-600 text-white rounded-lg font-medium">{isEditing ? 'Update Alumni' : 'Add Alumni'}</button>
+          {isEditing && <button type="button" onClick={resetAlumniForm} className="px-6 py-2.5 bg-gray-200 text-gray-700 rounded-lg font-medium">Cancel</button>}
+        </div>
+      </form>
+    ) : (
       <form onSubmit={handleMuhaffezSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <label className="text-sm font-medium text-gray-700">Muhaffiz ID *
@@ -760,6 +864,36 @@ export default function Management() {
             );
           })}
           {filteredMuhaffezStudents.length === 0 && <p className="p-3 text-sm text-gray-500">No students match this search.</p>}
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700">Allotted alumni students</label>
+          <p className="mt-1 text-xs text-gray-500">{(muhaffezForm.alumniIds || []).length} alumni selected</p>
+        </div>
+        <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200">
+          {alumni.map(person => {
+            const personIds = [person.id, person.rollId].map(value => String(value ?? '').trim()).filter(Boolean);
+            const assignmentId = String(person.rollId || person.id).trim();
+            const selected = (muhaffezForm.alumniIds || []).some(id => personIds.includes(String(id).trim()));
+            return (
+              <label key={assignmentId} className="flex cursor-pointer items-center gap-3 border-b border-gray-100 px-3 py-2 last:border-b-0 hover:bg-gray-50">
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={event => setMuhaffezForm(current => {
+                    const selectedIds = (current.alumniIds || []).filter(id => !personIds.includes(String(id).trim()));
+                    if (event.target.checked) selectedIds.push(assignmentId);
+                    return { ...current, alumniIds: selectedIds };
+                  })}
+                  className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-gray-800">{person.name}</span>
+                  <span className="text-xs text-gray-500">Alumni ID: {person.rollId || person.id}</span>
+                </span>
+              </label>
+            );
+          })}
+          {alumni.length === 0 && <p className="p-3 text-sm text-gray-500">No alumni records found.</p>}
         </div>
         <p className="text-xs text-gray-500">Select the student records here so their ITS IDs are saved correctly.</p>
         <div className="flex gap-3">
@@ -972,6 +1106,43 @@ export default function Management() {
           </table>
         </div>
       );
+    } else if (activeTab === 'alumni') {
+      return (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[700px]">
+            <thead>
+              <tr className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 bg-white">
+                <th className="px-4 py-3 font-medium">Alumni ID</th>
+                <th className="px-4 py-3 font-medium">Name & Contact</th>
+                <th className="px-4 py-3 font-medium">Hifz Status</th>
+                <th className="px-4 py-3 font-medium">Password actions</th>
+                <th className="px-4 py-3 text-center font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {filteredAlumni.map(person => (
+                <tr key={person.id || person.rollId}>
+                  <td className="px-4 py-3 font-medium">{person.rollId || person.id}</td>
+                  <td className="px-4 py-3">{person.name}<div className="text-xs text-gray-500">{person.phone || person.email || 'No contact details'}</div></td>
+                  <td className="px-4 py-3"><span className="rounded-full bg-purple-50 px-2.5 py-1 text-xs font-semibold text-purple-700">{person.hifzStatus || 'Not Set'}</span></td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-col items-start gap-1">
+                      <button type="button" onClick={() => openPasswordDialog('alumni', person.rollId || person.id)} className="text-xs text-primary-700 underline">Set password</button>
+                      <button type="button" onClick={() => handlePasswordReset('alumni', person.rollId || person.id)} className="text-xs text-primary-700 underline">Reset to default</button>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex justify-center gap-2">
+                      <button type="button" onClick={() => handleAlumniEdit(person)} className="p-2 text-blue-600" aria-label={`Edit ${person.name}`}><i className="fa-solid fa-pencil" /></button>
+                      <button type="button" onClick={() => handleAlumniDelete(person.rollId || person.id)} className="p-2 text-red-600" aria-label={`Delete ${person.name}`}><i className="fa-solid fa-trash-can" /></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
     }
     return (
       <div className="overflow-x-auto">
@@ -980,7 +1151,7 @@ export default function Management() {
             <tr className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 bg-white">
               <th className="px-4 py-3 font-medium">Muhaffiz ID</th>
               <th className="px-4 py-3 font-medium">Name & Contact</th>
-              <th className="px-4 py-3 font-medium">Allotted ITS IDs</th>
+              <th className="px-4 py-3 font-medium">Allotted ITS IDs / Alumni IDs</th>
               <th className="px-4 py-3 font-medium">Password actions</th>
               <th className="px-4 py-3 font-medium text-center">Actions</th>
             </tr>
@@ -990,7 +1161,10 @@ export default function Management() {
               <tr key={item.id}>
                 <td className="px-4 py-3 font-medium">{item.id}</td>
                 <td className="px-4 py-3">{item.name}<div className="text-xs text-gray-500">{item.phone || 'No contact number'}</div></td>
-                <td className="px-4 py-3 text-xs max-w-xs break-words">{(item.studentIds || []).join(', ') || 'None'}</td>
+                <td className="px-4 py-3 text-xs max-w-xs break-words">
+                  <div>Students: {(item.studentIds || []).join(', ') || 'None'}</div>
+                  <div className="mt-1">Alumni: {(item.alumniIds || []).join(', ') || 'None'}</div>
+                </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-col items-start gap-1">
                     <button type="button" onClick={() => openPasswordDialog('muhaffez', item.id)} className="text-xs text-primary-700 underline">Set password</button>
@@ -1001,7 +1175,7 @@ export default function Management() {
                   <div className="flex justify-center gap-2">
                     <button
                       onClick={() => {
-                        setMuhaffezForm({ id: item.id, name: item.name, phone: item.phone || '', studentIds: (item.studentIds || []).map(String) });
+                        setMuhaffezForm({ id: item.id, name: item.name, phone: item.phone || '', studentIds: (item.studentIds || []).map(String), alumniIds: (item.alumniIds || []).map(String) });
                         setMuhaffezStudentSearch('');
                         setEditingItem(item);
                         setIsEditing(true);
@@ -1025,7 +1199,7 @@ export default function Management() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">System Management</h1>
-          <p className="text-gray-500 mt-1 text-sm">Manage students, teachers, Hifz status, and passwords</p>
+          <p className="text-gray-500 mt-1 text-sm">Manage students, alumni, teachers, Hifz status, and passwords</p>
           <p className="mt-2 max-w-2xl text-xs text-gray-500">Current passwords are stored as secure hashes and cannot be viewed. Admins can set a new password or reset an account to its configured default.</p>
         </div>
         <div className="w-full sm:w-72">
@@ -1034,7 +1208,8 @@ export default function Management() {
             options={[
               { value: 'students', label: `Students (${students.length})` },
               { value: 'teachers', label: `Teachers (${teachers.length})` },
-              { value: 'muhaffezin', label: `Muhaffizin (${muhaffezin.length})` }
+              { value: 'muhaffezin', label: `Muhaffizin (${muhaffezin.length})` },
+              { value: 'alumni', label: `Alumni (${alumni.length})` }
             ]}
             value={activeTab}
             onChange={handleManagementSectionChange}
@@ -1047,14 +1222,15 @@ export default function Management() {
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <ExportSelector
           title="Export Data"
-          defaultType={activeTab === 'teachers' ? 'teachers' : activeTab === 'muhaffezin' ? 'muhaffezin' : 'students'}
-          types={['students', 'teachers', 'muhaffezin', 'attendance', 'hifz-attendance', 'leaves', 'gallery', 'announcements']}
+          defaultType={activeTab === 'teachers' ? 'teachers' : activeTab === 'muhaffezin' ? 'muhaffezin' : activeTab === 'alumni' ? 'alumni' : 'students'}
+          types={['students', 'teachers', 'muhaffezin', 'alumni', 'attendance', 'hifz-attendance', 'alumni-hifz-attendance', 'leaves', 'gallery', 'announcements']}
         />
         <CustomDropdown
           options={[
             { value: 'students', label: 'Students' },
             { value: 'teachers', label: 'Teachers' },
-            { value: 'muhaffezin', label: 'Muhaffizin' }
+            { value: 'muhaffezin', label: 'Muhaffizin' },
+            { value: 'alumni', label: 'Alumni' }
           ]}
           value={importType}
           onChange={setImportType}
@@ -1071,7 +1247,7 @@ export default function Management() {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
         <div className="p-4 sm:p-6 border-b border-gray-100 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gray-50/50 gap-3">
           <h2 className="font-semibold text-gray-800 text-base capitalize">
-            {activeTab === 'students' ? `Students Directory (${filteredStudents.length})` : activeTab === 'teachers' ? `Teachers Directory (${filteredTeachers.length})` : `Muhaffizin Directory (${filteredMuhaffezin.length})`}
+            {activeTab === 'students' ? `Students Directory (${filteredStudents.length})` : activeTab === 'teachers' ? `Teachers Directory (${filteredTeachers.length})` : activeTab === 'alumni' ? `Alumni Directory (${filteredAlumni.length})` : `Muhaffizin Directory (${filteredMuhaffezin.length})`}
           </h2>
           <div className="relative w-full sm:w-64">
             <i className="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-sm"></i>
@@ -1089,7 +1265,9 @@ export default function Management() {
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
         <h2 className="font-semibold text-gray-800 mb-4 text-base">
-          {isEditing ? `Edit ${activeTab === 'students' ? 'Student' : activeTab === 'teachers' ? 'Teacher' : 'Muhaffiz'}` : `Add New ${activeTab === 'students' ? 'Student' : activeTab === 'teachers' ? 'Teacher' : 'Muhaffiz'}`}
+          {isEditing
+            ? `Edit ${activeTab === 'students' ? 'Student' : activeTab === 'teachers' ? 'Teacher' : activeTab === 'alumni' ? 'Alumni' : 'Muhaffiz'}`
+            : `Add New ${activeTab === 'students' ? 'Student' : activeTab === 'teachers' ? 'Teacher' : activeTab === 'alumni' ? 'Alumni' : 'Muhaffiz'}`}
         </h2>
         {renderForm()}
       </div>

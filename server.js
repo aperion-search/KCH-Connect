@@ -83,10 +83,13 @@ const LEAVES_FILE = path.join(DATA_DIR, 'leaves.json');
 const GALLERY_FILE = path.join(DATA_DIR, 'gallery.json');
 const ANNOUNCEMENTS_FILE = path.join(DATA_DIR, 'announcements.json');
 const MUHAFFEZIN_FILE = path.join(DATA_DIR, 'muhaffezin.json');
+const ALUMNI_FILE = path.join(DATA_DIR, 'alumni.json');
+const ALUMNI_HIFZ_ATTENDANCE_FILE = path.join(DATA_DIR, 'alumni-hifz-attendance.json');
 const CREDENTIALS_FILE = path.join(DATA_DIR, 'credentials.json');
 const DEFAULT_MUHAFFEZ_PASSWORD = process.env.DEFAULT_MUHAFFEZ_PASSWORD || 'hifz515253';
 const DEFAULT_TEACHER_PASSWORD = process.env.DEFAULT_TEACHER_PASSWORD || 'School5253';
 const DEFAULT_STUDENT_PASSWORD = process.env.DEFAULT_STUDENT_PASSWORD || '515253';
+const DEFAULT_ALUMNI_PASSWORD = process.env.DEFAULT_ALUMNI_PASSWORD || '515253';
 const TOKEN_SECRET_FILE = path.join(DATA_DIR, '.token-secret');
 const TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET || (() => {
     if (!fs.existsSync(TOKEN_SECRET_FILE)) fs.writeFileSync(TOKEN_SECRET_FILE, crypto.randomBytes(48));
@@ -127,6 +130,17 @@ function studentIdentifiersConflict(students, id, rollId, exceptIndex = -1) {
     );
 }
 
+function normalizeMuhaffezAlumniIds(alumniIds, alumni) {
+    const validIds = new Set(alumni.flatMap(person => [person.id, person.rollId])
+        .map(value => String(value ?? '').trim()).filter(Boolean));
+    const normalized = [...new Set((Array.isArray(alumniIds) ? alumniIds : [])
+        .map(value => String(value ?? '').trim()).filter(Boolean))];
+    return {
+        normalized,
+        unmatched: normalized.filter(id => !validIds.has(id))
+    };
+}
+
 function normalizeMuhaffezStudentIds(studentIds, students) {
     const validIds = new Set(students
         .flatMap(student => [student.id, student.rollId])
@@ -160,12 +174,15 @@ function loginIdentifierTaken(ids) {
     const students = readJSON(STUDENTS_FILE, []);
     const teachers = readJSON(TEACHERS_FILE, []);
     const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
+    const alumni = readJSON(ALUMNI_FILE, []);
     return students.some(student =>
         [student.id, student.rollId].some(value => requestedIds.has(String(value || '').trim()))
     ) || teachers.some(teacher =>
         requestedIds.has(String(teacher.id || '').trim())
     ) || muhaffezin.some(muhaffez =>
         requestedIds.has(String(muhaffez.id || '').trim())
+    ) || alumni.some(item =>
+        [item.id, item.rollId].some(value => requestedIds.has(String(value || '').trim()))
     );
 }
 
@@ -202,8 +219,10 @@ async function ensureCredentialStore() {
     const students = readJSON(STUDENTS_FILE, []);
     const teachers = readJSON(TEACHERS_FILE, []);
     const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
+    const alumni = readJSON(ALUMNI_FILE, []);
     let recordsChanged = false;
     let studentsChanged = false;
+    let alumniChanged = false;
 
     const addDefault = async (role, id, password) => {
         const key = credentialKey(role, id);
@@ -220,6 +239,14 @@ async function ensureCredentialStore() {
     }
     for (const muhaffez of muhaffezin) {
         if (muhaffez.id) await addDefault('muhaffez', muhaffez.id, DEFAULT_MUHAFFEZ_PASSWORD);
+    }
+    for (const person of alumni) {
+        const id = person.rollId || person.id;
+        if (id) await addDefault('alumni', id, person.password || DEFAULT_ALUMNI_PASSWORD);
+        if (Object.prototype.hasOwnProperty.call(person, 'password')) {
+            delete person.password;
+            alumniChanged = true;
+        }
     }
     for (const student of students) {
         const id = student.rollId || student.id;
@@ -238,11 +265,15 @@ async function ensureCredentialStore() {
     if (studentsChanged && !writeJSON(STUDENTS_FILE, students)) {
         throw new Error('Failed to remove legacy plaintext student passwords.');
     }
+    if (alumniChanged && !writeJSON(ALUMNI_FILE, alumni)) {
+        throw new Error('Failed to remove legacy plaintext alumni passwords.');
+    }
     if (recordsChanged && !writeJSON(CREDENTIALS_FILE, records)) {
         throw new Error('Failed to persist password hashes.');
     }
     if (recordsChanged) syncData('credentials', records);
     if (studentsChanged) syncData('students', students);
+    if (alumniChanged) syncData('alumni', alumni);
     return records;
 }
 
@@ -363,9 +394,11 @@ async function initializeDataFromMegaStartup() {
         { type: 'students', file: STUDENTS_FILE, defaultVal: [] },
         { type: 'teachers', file: TEACHERS_FILE, defaultVal: [] },
         { type: 'muhaffezin', file: MUHAFFEZIN_FILE, defaultVal: [] },
+        { type: 'alumni', file: ALUMNI_FILE, defaultVal: [] },
         { type: 'credentials', file: CREDENTIALS_FILE, defaultVal: {} },
         { type: 'attendance', file: ATTENDANCE_FILE, defaultVal: {} },
         { type: 'hifz-attendance', file: HIFZ_ATTENDANCE_FILE, defaultVal: {} },
+        { type: 'alumni-hifz-attendance', file: ALUMNI_HIFZ_ATTENDANCE_FILE, defaultVal: {} },
         { type: 'leaves', file: LEAVES_FILE, defaultVal: [] },
         { type: 'gallery', file: GALLERY_FILE, defaultVal: [{ id: 1, name: 'Madrasa Events 2026', date: '2026-01-01', items: [] }] },
         { type: 'announcements', file: ANNOUNCEMENTS_FILE, defaultVal: [] }
@@ -430,6 +463,7 @@ app.post('/api/auth/login', async (req, res) => {
         const students = readJSON(STUDENTS_FILE, []);
         const teachers = readJSON(TEACHERS_FILE, []);
         const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
+        const alumni = readJSON(ALUMNI_FILE, []);
         let account;
         if (id === String(process.env.ADMIN_ID || 'admin')) {
             account = { id, role: 'admin', name: 'Super Admin' };
@@ -437,9 +471,11 @@ app.post('/api/auth/login', async (req, res) => {
             const teacher = teachers.find(item => String(item.id) === id);
             const muhaffez = muhaffezin.find(item => String(item.id) === id);
             const student = students.find(item => String(item.rollId) === id || String(item.id) === id);
+            const alumniPerson = alumni.find(item => String(item.rollId) === id || String(item.id) === id);
             if (teacher) account = { id: teacher.id, role: 'teacher', name: teacher.name };
             else if (muhaffez) account = { id: muhaffez.id, role: 'muhaffez', name: muhaffez.name };
             else if (student) account = { id: student.rollId || student.id, role: 'student', name: student.name };
+            else if (alumniPerson) account = { id: alumniPerson.rollId || alumniPerson.id, role: 'alumni', name: alumniPerson.name };
         }
         if (!account) {
             recordLoginFailure(clientIp, attempt, now);
@@ -464,7 +500,7 @@ app.post('/api/auth/login', async (req, res) => {
                 id: String(account.id),
                 role: account.role,
                 name: account.name,
-                studentId: account.role === 'student' ? String(account.id) : undefined
+                studentId: account.role === 'student' ? String(account.id) : account.role === 'alumni' ? String(account.id) : undefined
             }
         });
     } catch (error) {
@@ -482,19 +518,22 @@ app.get('/api/auth/me', (req, res) => {
     const records = readJSON(STUDENTS_FILE, []);
     const teachers = readJSON(TEACHERS_FILE, []);
     const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
+    const alumni = readJSON(ALUMNI_FILE, []);
     const user = req.user.role === 'admin'
         ? { id: req.user.id, name: 'Super Admin', role: 'admin' }
         : req.user.role === 'teacher'
             ? teachers.find(item => String(item.id) === req.user.id)
             : req.user.role === 'muhaffez'
                 ? muhaffezin.find(item => String(item.id) === req.user.id)
-                : records.find(item => String(item.rollId || item.id) === req.user.id);
+                : req.user.role === 'alumni'
+                    ? alumni.find(item => String(item.rollId || item.id) === req.user.id)
+                    : records.find(item => String(item.rollId || item.id) === req.user.id);
     if (!user) return res.status(401).json({ error: 'Account no longer exists.' });
     res.json({
         id: String(req.user.id),
         role: req.user.role,
         name: user.name,
-        studentId: req.user.role === 'student' ? req.user.id : undefined
+        studentId: ['student', 'alumni'].includes(req.user.role) ? req.user.id : undefined
     });
 });
 
@@ -555,7 +594,8 @@ app.post('/api/admin/passwords/:role/:id', requireRole('admin'), async (req, res
     const allowed = {
         teacher: readJSON(TEACHERS_FILE, []).some(item => String(item.id) === id),
         muhaffez: readJSON(MUHAFFEZIN_FILE, []).some(item => String(item.id) === id),
-        student: readJSON(STUDENTS_FILE, []).some(item => String(item.rollId || item.id) === id)
+        student: readJSON(STUDENTS_FILE, []).some(item => String(item.rollId || item.id) === id),
+        alumni: readJSON(ALUMNI_FILE, []).some(item => String(item.rollId || item.id) === id)
     };
     if (!Object.prototype.hasOwnProperty.call(allowed, role) || !allowed[role]) {
         return res.status(404).json({ error: 'Account not found.' });
@@ -564,7 +604,8 @@ app.post('/api/admin/passwords/:role/:id', requireRole('admin'), async (req, res
     const defaults = {
         teacher: DEFAULT_TEACHER_PASSWORD,
         muhaffez: DEFAULT_MUHAFFEZ_PASSWORD,
-        student: DEFAULT_STUDENT_PASSWORD
+        student: DEFAULT_STUDENT_PASSWORD,
+        alumni: DEFAULT_ALUMNI_PASSWORD
     };
     const password = resetToDefault ? defaults[role] : req.body.password;
     if (!resetToDefault && !strongPassword(password)) {
@@ -724,6 +765,115 @@ app.delete('/api/students/:id', (req, res) => {
     }
 });
 
+// --- Alumni CRUD (separate from regular students) ---
+app.get('/api/alumni', (req, res) => {
+    const alumni = readJSON(ALUMNI_FILE, []);
+    let visible = [];
+    if (req.user.role === 'admin') {
+        visible = alumni;
+    } else if (req.user.role === 'alumni') {
+        visible = alumni.filter(person =>
+            String(person.rollId || person.id) === req.user.id || String(person.id) === req.user.id
+        );
+    } else if (req.user.role === 'muhaffez') {
+        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === req.user.id);
+        const ids = new Set((muhaffez?.alumniIds || []).map(String));
+        visible = alumni.filter(person =>
+            ids.has(String(person.id)) || ids.has(String(person.rollId))
+        );
+    }
+    res.json(visible.map(({ password, ...person }) => person));
+});
+
+app.post('/api/alumni', async (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
+    const alumni = readJSON(ALUMNI_FILE, []);
+    const { initialPassword, ...personData } = req.body || {};
+    const rollId = String(personData.rollId || personData.id || '').trim();
+    if (!personData.name || !rollId) return res.status(400).json({ error: 'Name and alumni ID are required.' });
+    if (alumni.some(person =>
+        [person.id, person.rollId].some(value => String(value || '').trim() === rollId)
+    )) return res.status(409).json({ error: 'Alumni ID is already assigned.' });
+    if (loginIdentifierTaken([rollId])) return res.status(409).json({ error: 'Alumni ID is already used by another account.' });
+    const newPerson = { ...personData, id: rollId, rollId };
+    delete newPerson.password;
+    alumni.push(newPerson);
+    if (!writeJSON(ALUMNI_FILE, alumni)) return res.status(500).json({ error: 'Failed to save alumni.' });
+    syncData('alumni', alumni);
+    const credentials = await ensureCredentialStore();
+    const hashed = await hashPassword(initialPassword || DEFAULT_ALUMNI_PASSWORD);
+    credentials.accounts[credentialKey('alumni', rollId)] = { ...hashed, version: 1 };
+    if (!writeJSON(CREDENTIALS_FILE, credentials)) return res.status(500).json({ error: 'Alumni saved but failed to initialize its password.' });
+    syncData('credentials', credentials);
+    res.status(201).json({ success: true, alumni: newPerson });
+});
+
+app.put('/api/alumni/:id', async (req, res) => {
+    const id = String(req.params.id);
+    if (!['admin', 'alumni'].includes(req.user.role)) return res.status(403).json({ error: 'Forbidden for this role.' });
+    const alumni = readJSON(ALUMNI_FILE, []);
+    const index = alumni.findIndex(person =>
+        String(person.id) === id || String(person.rollId) === id
+    );
+    if (index < 0) return res.status(404).json({ error: 'Alumni not found.' });
+    if (req.user.role === 'alumni' && String(alumni[index].rollId || alumni[index].id) !== req.user.id) {
+        return res.status(403).json({ error: 'Cannot update another alumni account.' });
+    }
+    const updatedData = { ...req.body };
+    delete updatedData.password;
+    if (req.user.role === 'alumni' && Object.keys(updatedData).some(key => !['photo', 'hifzStatus'].includes(key))) {
+        return res.status(403).json({ error: 'Alumni may only update their profile photo and Hifz status.' });
+    }
+    const previousId = String(alumni[index].rollId || alumni[index].id);
+    const updated = { ...alumni[index], ...updatedData };
+    if (req.user.role === 'admin') {
+        updated.id = String(updated.rollId || updated.id || '').trim();
+        updated.rollId = String(updated.rollId || updated.id || '').trim();
+    }
+    if (!updated.rollId || !updated.name) return res.status(400).json({ error: 'Name and alumni ID are required.' });
+    if (alumni.some((person, personIndex) =>
+        personIndex !== index && [person.id, person.rollId].some(value =>
+            String(value || '').trim() === String(updated.rollId)
+        )
+    )) return res.status(409).json({ error: 'Alumni ID is already assigned.' });
+    alumni[index] = updated;
+    if (!writeJSON(ALUMNI_FILE, alumni)) return res.status(500).json({ error: 'Failed to update alumni.' });
+    syncData('alumni', alumni);
+    const nextId = String(updated.rollId || updated.id);
+    if (req.user.role === 'admin' && previousId !== nextId) {
+        const credentials = await ensureCredentialStore();
+        const previousKey = credentialKey('alumni', previousId);
+        const nextKey = credentialKey('alumni', nextId);
+        if (credentials.accounts[previousKey]) {
+            credentials.accounts[nextKey] = credentials.accounts[previousKey];
+            delete credentials.accounts[previousKey];
+            writeJSON(CREDENTIALS_FILE, credentials);
+            syncData('credentials', credentials);
+        }
+    }
+    res.json({ success: true, alumni: updated });
+});
+
+app.delete('/api/alumni/:id', (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin access required.' });
+    const id = String(req.params.id);
+    const alumni = readJSON(ALUMNI_FILE, []);
+    const deleted = alumni.find(person =>
+        String(person.id) === id || String(person.rollId) === id
+    );
+    if (!deleted) return res.status(404).json({ error: 'Alumni not found.' });
+    const filtered = alumni.filter(person =>
+        String(person.id) !== id && String(person.rollId) !== id
+    );
+    if (!writeJSON(ALUMNI_FILE, filtered)) return res.status(500).json({ error: 'Failed to delete alumni.' });
+    syncData('alumni', filtered);
+    const credentials = readJSON(CREDENTIALS_FILE, { accounts: {}, audit: [] });
+    delete credentials.accounts[credentialKey('alumni', deleted.rollId || deleted.id)];
+    writeJSON(CREDENTIALS_FILE, credentials);
+    syncData('credentials', credentials);
+    res.json({ success: true, message: 'Alumni deleted successfully.' });
+});
+
 // --- Teachers CRUD ---
 app.get('/api/teachers', (req, res) => {
     const teachers = readJSON(TEACHERS_FILE, []);
@@ -842,6 +992,9 @@ app.get('/api/muhaffezin', (req, res) => {
         const student = readJSON(STUDENTS_FILE, []).find(item => String(item.rollId || item.id) === req.user.id);
         return res.json(muhaffezin.filter(item => (item.studentIds || []).map(String).includes(String(student?.rollId || student?.id))));
     }
+    if (req.user.role === 'alumni') {
+        return res.json(muhaffezin.filter(item => (item.alumniIds || []).map(String).includes(req.user.id)));
+    }
     res.json([]);
 });
 
@@ -849,7 +1002,7 @@ app.post('/api/muhaffezin', requireRole('admin'), async (req, res) => {
     if (Object.prototype.hasOwnProperty.call(req.body || {}, 'password')) {
         return res.status(400).json({ error: 'Muhaffiz passwords are managed through the configured default reset.' });
     }
-    const { id, name, phone = '', studentIds = [] } = req.body || {};
+    const { id, name, phone = '', studentIds = [], alumniIds = [] } = req.body || {};
     if (id === undefined || id === null || !name) return res.status(400).json({ error: 'Muhaffez ID and name are required.' });
     const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
     const normalizedId = String(id).trim();
@@ -865,7 +1018,11 @@ app.post('/api/muhaffezin', requireRole('admin'), async (req, res) => {
     if (unmatched.length) {
         return res.status(400).json({ error: `Unknown student ID(s): ${unmatched.join(', ')}.` });
     }
-    const muhaffez = { id: normalizedId, name: String(name).trim(), phone, studentIds: normalized };
+    const alumniNormalized = normalizeMuhaffezAlumniIds(alumniIds, readJSON(ALUMNI_FILE, []));
+    if (alumniNormalized.unmatched.length) {
+        return res.status(400).json({ error: `Unknown alumni ID(s): ${alumniNormalized.unmatched.join(', ')}.` });
+    }
+    const muhaffez = { id: normalizedId, name: String(name).trim(), phone, studentIds: normalized, alumniIds: alumniNormalized.normalized };
     muhaffezin.push(muhaffez);
     if (!writeJSON(MUHAFFEZIN_FILE, muhaffezin)) return res.status(500).json({ error: 'Failed to save Muhaffez.' });
     const synced = await syncData('muhaffezin', muhaffezin);
@@ -890,11 +1047,16 @@ app.put('/api/muhaffezin/:id', requireRole('admin'), async (req, res) => {
     if (unmatched.length) {
         return res.status(400).json({ error: `Unknown student ID(s): ${unmatched.join(', ')}.` });
     }
+    const alumniNormalized = normalizeMuhaffezAlumniIds(req.body.alumniIds, readJSON(ALUMNI_FILE, []));
+    if (alumniNormalized.unmatched.length) {
+        return res.status(400).json({ error: `Unknown alumni ID(s): ${alumniNormalized.unmatched.join(', ')}.` });
+    }
     muhaffezin[index] = {
         ...muhaffezin[index],
         name: req.body.name === undefined ? muhaffezin[index].name : String(req.body.name).trim(),
         phone: req.body.phone === undefined ? muhaffezin[index].phone : req.body.phone,
-        studentIds: normalized
+        studentIds: normalized,
+        alumniIds: alumniNormalized.normalized
     };
     if (!writeJSON(MUHAFFEZIN_FILE, muhaffezin)) return res.status(500).json({ error: 'Failed to update Muhaffez.' });
     const synced = await syncData('muhaffezin', muhaffezin);
@@ -1044,6 +1206,59 @@ app.post('/api/hifz-attendance', (req, res) => {
     res.json({ success: true });
 });
 
+app.get('/api/alumni-hifz-attendance', (req, res) => {
+    if (!['admin', 'alumni', 'muhaffez'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Alumni Hifz attendance is not available for this role.' });
+    }
+    const alumni = readJSON(ALUMNI_FILE, []);
+    let visible = [];
+    if (req.user.role === 'admin') {
+        visible = alumni;
+    } else if (req.user.role === 'alumni') {
+        visible = alumni.filter(person =>
+            String(person.rollId || person.id) === req.user.id || String(person.id) === req.user.id
+        );
+    } else {
+        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === req.user.id);
+        const ids = new Set((muhaffez?.alumniIds || []).map(String));
+        visible = alumni.filter(person => ids.has(String(person.id)) || ids.has(String(person.rollId)));
+    }
+    const keys = new Set(visible.flatMap(person => [String(person.id), String(person.rollId)]));
+    const data = readJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, {});
+    const attendance = {};
+    for (const [date, records] of Object.entries(data)) {
+        attendance[date] = Object.fromEntries(Object.entries(records || {}).filter(([id]) => keys.has(String(id))));
+    }
+    res.json(attendance);
+});
+
+app.post('/api/alumni-hifz-attendance', (req, res) => {
+    if (!['admin', 'muhaffez'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'Alumni Hifz attendance marking is not allowed for this role.' });
+    }
+    const { date, records } = req.body;
+    if (!date || !records || typeof records !== 'object' || Array.isArray(records)) {
+        return res.status(400).json({ error: 'Date and records are required.' });
+    }
+    const alumni = readJSON(ALUMNI_FILE, []);
+    let allowedAlumni = alumni;
+    if (req.user.role === 'muhaffez') {
+        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === req.user.id);
+        const ids = new Set((muhaffez?.alumniIds || []).map(String));
+        allowedAlumni = alumni.filter(person => ids.has(String(person.id)) || ids.has(String(person.rollId)));
+    }
+    const allowed = new Set(allowedAlumni.flatMap(person => [String(person.id), String(person.rollId)]));
+    for (const [id, status] of Object.entries(records)) {
+        if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark attendance for an unassigned alumni student.' });
+        if (!['Present', 'Absent', 'Leave', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+    }
+    const attendance = readJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, {});
+    attendance[date] = { ...(attendance[date] || {}), ...records };
+    if (!writeJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, attendance)) return res.status(500).json({ error: 'Failed to save alumni Hifz attendance.' });
+    syncData('alumni-hifz-attendance', attendance);
+    res.json({ success: true });
+});
+
 app.post('/api/whatsapp/send-absent', async (req, res) => {
     const { date, absentList } = req.body;
     if (!absentList || !Array.isArray(absentList)) {
@@ -1064,6 +1279,10 @@ app.post('/api/whatsapp/send-absent', async (req, res) => {
 // --- Leaves Routes ---
 app.get('/api/leaves', (req, res) => {
     const leaves = readJSON(LEAVES_FILE, []);
+    if (req.user.role === 'alumni') {
+        const scopedLeaves = leaves.filter(leave => String(leave.sId) === req.user.id);
+        return res.json(filterLeavesByClassify(scopedLeaves, req.query.classify));
+    }
     const visible = visibleStudentsFor(req.user, readJSON(STUDENTS_FILE, []), readJSON(TEACHERS_FILE, []), readJSON(MUHAFFEZIN_FILE, []));
     const keys = new Set(visible.flatMap(student => [String(student.id), String(student.rollId)]));
     const scopedLeaves = leaves.filter(leave => keys.has(String(leave.sId)));
@@ -1071,7 +1290,7 @@ app.get('/api/leaves', (req, res) => {
 });
 
 app.post('/api/leaves', (req, res) => {
-    if (!['admin', 'student'].includes(req.user.role)) return res.status(403).json({ error: 'Leave submission is not allowed for this role.' });
+    if (!['admin', 'student', 'alumni'].includes(req.user.role)) return res.status(403).json({ error: 'Leave submission is not allowed for this role.' });
     const leave = req.body;
     if (!leave || !leave.sId || !leave.start || !leave.end) {
         return res.status(400).json({ error: 'Missing required leave fields.' });
@@ -1079,6 +1298,9 @@ app.post('/api/leaves', (req, res) => {
     if (req.user.role === 'student' && String(leave.sId) !== req.user.id) {
         const student = readJSON(STUDENTS_FILE, []).find(item => String(item.rollId || item.id) === req.user.id);
         if (!student || String(leave.sId) !== String(student.id)) return res.status(403).json({ error: 'Cannot submit a leave request for another student.' });
+    }
+    if (req.user.role === 'alumni' && String(leave.sId) !== req.user.id) {
+        return res.status(403).json({ error: 'Cannot submit a leave request for another alumni account.' });
     }
 
     const leaves = readJSON(LEAVES_FILE, []);
@@ -1196,7 +1418,7 @@ function filterLeavesByClassify(leaves, classify) {
 
 // --- Media Upload Route ---
 app.post('/api/upload', async (req, res) => {
-    if (!['admin', 'student'].includes(req.user.role)) return res.status(403).json({ error: 'Upload is not allowed for this role.' });
+    if (!['admin', 'student', 'alumni'].includes(req.user.role)) return res.status(403).json({ error: 'Upload is not allowed for this role.' });
     try {
         const { image, filename, folderName } = req.body;
         if (!image) {
@@ -1277,6 +1499,39 @@ function exportData(type, user, filters = {}) {
         if (user.role === 'student') return muhaffezin.filter(item => (item.studentIds || []).some(id => visibleIds.has(String(id))));
         return [];
     }
+    if (type === 'alumni') {
+        const alumni = readJSON(ALUMNI_FILE, []);
+        if (user.role === 'admin') return alumni.map(({ password, ...person }) => person);
+        if (user.role === 'alumni') return alumni.filter(person =>
+            String(person.rollId || person.id) === user.id
+        ).map(({ password, ...person }) => person);
+        if (user.role === 'muhaffez') {
+            const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === user.id);
+            const ids = new Set((muhaffez?.alumniIds || []).map(String));
+            return alumni.filter(person => ids.has(String(person.id)) || ids.has(String(person.rollId)))
+                .map(({ password, ...person }) => person);
+        }
+        return [];
+    }
+    if (type === 'alumni-hifz-attendance') {
+        const alumni = readJSON(ALUMNI_FILE, []);
+        let visible = [];
+        if (user.role === 'admin') visible = alumni;
+        if (user.role === 'alumni') visible = alumni.filter(person => String(person.rollId || person.id) === user.id);
+        if (user.role === 'muhaffez') {
+            const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === user.id);
+            const ids = new Set((muhaffez?.alumniIds || []).map(String));
+            visible = alumni.filter(person => ids.has(String(person.id)) || ids.has(String(person.rollId)));
+        }
+        const ids = new Set(visible.flatMap(person => [String(person.id), String(person.rollId)]));
+        const data = readJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, {});
+        return Object.entries(data).filter(([date]) =>
+            (!filters.fromDate || date >= filters.fromDate) && (!filters.toDate || date <= filters.toDate)
+        ).flatMap(([date, records]) =>
+            Object.entries(records || {}).filter(([id]) => ids.has(String(id)))
+                .map(([id, status]) => ({ date, studentId: id, status }))
+        );
+    }
     if (type === 'attendance' || type === 'hifz-attendance') {
         const file = type === 'attendance' ? ATTENDANCE_FILE : HIFZ_ATTENDANCE_FILE;
         const data = readJSON(file, {});
@@ -1338,7 +1593,7 @@ async function sendExport(res, rows, type, format, fields) {
 
 app.get('/api/download/data/:type', async (req, res) => {
     const { type } = req.params;
-    const allowedTypes = ['students', 'teachers', 'muhaffezin', 'attendance', 'hifz-attendance', 'leaves', 'gallery', 'announcements'];
+    const allowedTypes = ['students', 'teachers', 'muhaffezin', 'alumni', 'attendance', 'hifz-attendance', 'alumni-hifz-attendance', 'leaves', 'gallery', 'announcements'];
     if (!allowedTypes.includes(type)) {
         return res.status(400).json({ error: 'Invalid data type.' });
     }
@@ -1408,7 +1663,7 @@ app.get('/api/download/attendance/monthly', async (req, res) => {
 
 app.post('/api/import/:type', requireRole('admin'), async (req, res) => {
     const { type } = req.params;
-    if (!['students', 'teachers', 'muhaffezin'].includes(type)) return res.status(400).json({ error: 'Unsupported import type.' });
+    if (!['students', 'teachers', 'muhaffezin', 'alumni'].includes(type)) return res.status(400).json({ error: 'Unsupported import type.' });
     const { filename, content } = req.body;
     if (typeof filename !== 'string' || typeof content !== 'string' || !/\.(xlsx|csv)$/i.test(filename)) {
         return res.status(400).json({ error: 'Upload an .xlsx or .csv file.' });
@@ -1445,18 +1700,25 @@ app.post('/api/import/:type', requireRole('admin'), async (req, res) => {
                 if (importedIdentities.has(id)) return res.status(409).json({ error: `Row ${index}: duplicate teacher ID in import file.` });
                 importedIdentities.add(id);
                 imported.push({ ...row, id, assignedClasses: String(row.assignedClasses || '').split(',').map(value => value.trim()).filter(Boolean) });
-            } else {
+            } else if (type === 'muhaffezin') {
                 if (!row.name || !row.id) return res.status(400).json({ error: `Row ${index}: name and id are required.` });
                 const id = String(row.id).trim();
                 if (!id) return res.status(400).json({ error: `Row ${index}: id must not be blank.` });
                 if (importedIdentities.has(id)) return res.status(409).json({ error: `Row ${index}: duplicate Muhaffiz ID in import file.` });
                 importedIdentities.add(id);
-                imported.push({ ...row, id, studentIds: String(row.studentIds || '').split(',').map(value => value.trim()).filter(Boolean) });
+                imported.push({ ...row, id, studentIds: String(row.studentIds || '').split(',').map(value => value.trim()).filter(Boolean), alumniIds: String(row.alumniIds || '').split(',').map(value => value.trim()).filter(Boolean) });
+            } else if (type === 'alumni') {
+                if (!row.name || !row.rollId) return res.status(400).json({ error: `Row ${index}: name and rollId are required.` });
+                const rollId = String(row.rollId).trim();
+                if (!rollId) return res.status(400).json({ error: `Row ${index}: rollId must not be blank.` });
+                if (importedIdentities.has(rollId)) return res.status(409).json({ error: `Row ${index}: duplicate alumni ID in import file.` });
+                importedIdentities.add(rollId);
+                imported.push({ ...row, rollId, id: rollId });
             }
         }
-        const file = type === 'students' ? STUDENTS_FILE : type === 'teachers' ? TEACHERS_FILE : MUHAFFEZIN_FILE;
+        const file = type === 'students' ? STUDENTS_FILE : type === 'teachers' ? TEACHERS_FILE : type === 'alumni' ? ALUMNI_FILE : MUHAFFEZIN_FILE;
         const current = readJSON(file, []);
-        const identity = type === 'students' ? 'rollId' : 'id';
+        const identity = type === 'students' || type === 'alumni' ? 'rollId' : 'id';
         const merged = new Map(current.map(item => [String(item[identity] || '').trim(), item]));
         imported.forEach(item => merged.set(String(item[identity]), { ...merged.get(String(item[identity])), ...item }));
         const output = [...merged.values()].map(item => { const clean = { ...item }; delete clean.password; return clean; });

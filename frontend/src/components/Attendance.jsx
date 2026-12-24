@@ -4,8 +4,8 @@ import axios from 'axios';
 import CustomDropdown from './CustomDropdown';
 import ExportSelector from './ExportSelector';
 
-export default function Attendance({ hifz = false }) {
-  const { students, teachers, muhaffezin, currentUser, showToast, attendance, hifzAttendance, leaves, markAttendance: markAttendanceContext, markAllPresent: markAllPresentContext, refreshData } = useApp();
+export default function Attendance({ hifz = false, alumni = false }) {
+  const { students, teachers, muhaffezin, alumni: alumniList, currentUser, showToast, attendance, hifzAttendance, alumniHifzAttendance, leaves, markAttendance: markAttendanceContext, markAlumniHifzAttendance, markAllPresent: markAllPresentContext, refreshData, getVisibleAlumni } = useApp();
   const [attendanceView, setAttendanceView] = useState('daily');
   const [selectedGrade, setSelectedGrade] = useState('All');
   const [targetType, setTargetType] = useState(() =>
@@ -22,30 +22,50 @@ export default function Attendance({ hifz = false }) {
   // Monthly view state
   const [yearMonth, setYearMonth] = useState(new Date().toISOString().slice(0, 7));
 
-  const attendanceData = hifz ? (hifzAttendance || {}) : (scopedAttendance || attendance || {});
-  const isStudent = currentUser?.role === 'student';
-  const canMark = hifz
+  const attendanceData = alumni
+    ? (scopedAttendance || alumniHifzAttendance || {})
+    : hifz
+      ? (hifzAttendance || {})
+      : (scopedAttendance || attendance || {});
+  const isStudent = ['student', 'alumni'].includes(currentUser?.role);
+  const canMark = alumni
+    ? ['admin', 'muhaffez'].includes(currentUser?.role)
+    : hifz
     ? ['admin', 'muhaffez'].includes(currentUser?.role)
     : (targetType === 'students' && ['admin', 'teacher', 'muhaffez'].includes(currentUser?.role))
       || (targetType !== 'students' && currentUser?.role === 'admin');
 
   useEffect(() => {
     let active = true;
-    const url = hifz
-      ? `/api/hifz-attendance?classify=${encodeURIComponent(selectedGrade)}`
-      : `/api/attendance?scope=${encodeURIComponent(targetType)}&classify=${encodeURIComponent(selectedGrade)}`;
+    const url = alumni
+      ? '/api/alumni-hifz-attendance'
+      : hifz
+        ? `/api/hifz-attendance?classify=${encodeURIComponent(selectedGrade)}`
+        : `/api/attendance?scope=${encodeURIComponent(targetType)}&classify=${encodeURIComponent(selectedGrade)}`;
     axios.get(url).then(response => {
       if (active) setScopedAttendance(response.data || {});
     }).catch(error => {
       if (active) showToast(error.response?.data?.error || 'Failed to load attendance.', 'error');
     });
     return () => { active = false; };
-  }, [hifz, targetType, selectedGrade]);
+  }, [hifz, alumni, targetType, selectedGrade]);
 
   const markAttendance = async (targetDate, studentId, status) => {
+    if (alumni) {
+      const saved = await markAlumniHifzAttendance(targetDate, { [studentId]: status });
+      if (saved) {
+        const response = await axios.get('/api/alumni-hifz-attendance');
+        setScopedAttendance(response.data || {});
+      }
+      return;
+    }
     const saved = await markAttendanceContext(targetDate, studentId, status, targetType, hifz);
     if (saved) {
-      const url = hifz ? '/api/hifz-attendance' : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
+      const url = alumni
+        ? '/api/alumni-hifz-attendance'
+        : hifz
+          ? '/api/hifz-attendance'
+          : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
       const response = await axios.get(url);
       setScopedAttendance(response.data || {});
     }
@@ -55,9 +75,11 @@ export default function Attendance({ hifz = false }) {
   const teacherAssignedClasses = teacherObj
     ? (Array.isArray(teacherObj.assignedClasses) ? teacherObj.assignedClasses : [teacherObj.assignedClass].filter(Boolean)).map(String)
     : [];
-  const attendanceTargets = hifz
-    ? students
-    : targetType === 'teachers'
+  const attendanceTargets = alumni
+    ? (getVisibleAlumni ? getVisibleAlumni() : alumniList)
+    : hifz
+      ? students
+      : targetType === 'teachers'
       ? teachers
       : targetType === 'muhaffezin'
         ? muhaffezin
@@ -127,6 +149,19 @@ export default function Attendance({ hifz = false }) {
   const handleMarkAllToggle = async () => {
     const targetStatus = allArePresent ? 'N/A' : 'Present';
     const updatedRecords = { ...(attendanceData[date] || {}) };
+    if (alumni) {
+      filteredStudents.forEach(person => {
+        updatedRecords[person.id] = targetStatus;
+        if (person.rollId) updatedRecords[person.rollId] = targetStatus;
+      });
+      const saved = await markAlumniHifzAttendance(date, updatedRecords);
+      if (saved) {
+        const response = await axios.get('/api/alumni-hifz-attendance');
+        setScopedAttendance(response.data || {});
+        showToast(`All filtered alumni marked as ${targetStatus}`);
+      }
+      return;
+    }
     filteredStudents.forEach(s => {
       const currentStatus = getStudentStatus(s);
       const hasLeave = leaves && leaves.some(l =>
@@ -169,8 +204,8 @@ export default function Attendance({ hifz = false }) {
     <div className="animate-fade-in max-w-7xl mx-auto pb-12">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{hifz ? 'Hifz Attendance' : 'Attendance Management'}</h1>
-          <p className="text-gray-500 mt-1 text-sm">Track and manage daily & monthly attendance</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{alumni ? 'Alumni Hifz Attendance' : hifz ? 'Hifz Attendance' : 'Attendance Management'}</h1>
+          <p className="text-gray-500 mt-1 text-sm">{alumni ? 'Track Hifz attendance for alumni students only' : 'Track and manage daily & monthly attendance'}</p>
         </div>
         <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-xl">
           <button
@@ -193,7 +228,7 @@ export default function Attendance({ hifz = false }) {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
-        {!hifz && currentUser?.role === 'admin' && (
+        {!hifz && !alumni && currentUser?.role === 'admin' && (
           <div className="px-4 sm:px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Attendance category">
             {[['students', 'Students'], ['teachers', 'Teachers'], ['muhaffezin', 'Muhaffiz Kiram']].map(([value, label]) => (
               <button
@@ -235,7 +270,7 @@ export default function Attendance({ hifz = false }) {
               </div>
             )}
 
-            {!isStudent && targetType === 'students' && (
+            {!alumni && !isStudent && targetType === 'students' && (
               <div className="flex items-center gap-2">
                 <label className="text-sm font-medium text-gray-700">Classify:</label>
                 <CustomDropdown
@@ -262,7 +297,7 @@ export default function Attendance({ hifz = false }) {
               </button>
             )}
 
-            {attendanceView === 'monthly' && !isStudent && (
+            {attendanceView === 'monthly' && !isStudent && !alumni && (
               <ExportSelector title="Export Attendance" types={['attendance', 'hifz-attendance']} defaultType={hifz ? 'hifz-attendance' : 'attendance'} />
             )}
           </div>
@@ -273,7 +308,7 @@ export default function Attendance({ hifz = false }) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 bg-gray-50/50">
-                  <th className="px-4 sm:px-6 py-4 font-medium">{targetType === 'students' ? 'Student' : targetType === 'teachers' ? 'Teacher' : 'Muhaffiz'}</th>
+                  <th className="px-4 sm:px-6 py-4 font-medium">{alumni ? 'Alumni' : targetType === 'students' ? 'Student' : targetType === 'teachers' ? 'Teacher' : 'Muhaffiz'}</th>
                   <th className="px-4 sm:px-6 py-4 font-medium hidden sm:table-cell w-28">Class / ID</th>
                   <th className="px-4 sm:px-6 py-4 font-medium text-center w-28">Status</th>
                 </tr>
