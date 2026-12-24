@@ -59,7 +59,7 @@ export const AppProvider = ({ children }) => {
         axios.get('/api/muhaffezin'),
         axios.get('/api/alumni'),
         axios.get('/api/attendance'),
-        role === 'teacher' ? Promise.resolve({ data: {} }) : axios.get('/api/hifz-attendance'),
+        axios.get('/api/hifz-attendance'),
         ['teacher'].includes(role) ? Promise.resolve({ data: {} }) : axios.get('/api/alumni-hifz-attendance'),
         axios.get('/api/leaves'),
         axios.get('/api/gallery')

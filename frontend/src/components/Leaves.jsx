@@ -11,6 +11,7 @@ export default function Leaves() {
     showToast,
     getVisibleStudents,
     students,
+    alumni,
     submitLeave,
     updateLeaveStatus,
     deleteLeave
@@ -259,6 +260,7 @@ export default function Leaves() {
           <ul className="divide-y divide-gray-50">
             {sortedLeaves.map(leave => {
               const student = students.find(s => String(s.id) === String(leave.sId) || String(s.rollId) === String(leave.sId));
+              const alumniStudent = alumni.find(person => String(person.id) === String(leave.sId) || String(person.rollId) === String(leave.sId));
               return (
                 <li key={leave.id} className="px-6 py-4 hover:bg-gray-50/50 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -269,7 +271,11 @@ export default function Leaves() {
                         </div>
                         <div>
                           <p className="font-medium text-gray-900">{student?.name || 'Unknown Student'}</p>
-                          <p className="text-sm text-gray-500">Roll: {student?.rollId || leave.sId} | {leave.type} | {leave.start} to {leave.end}</p>
+                          <p className="text-sm text-gray-500">
+                            Roll: {student?.rollId || alumniStudent?.rollId || leave.sId}
+                            {' | '}{student?.grade ? `Class ${student.grade}` : alumniStudent ? 'Alumni' : 'Class -'}
+                            {' | '}{leave.type} | {leave.start} to {leave.end}
+                          </p>
                         </div>
                       </div>
                       <p className="text-sm text-gray-600 ml-13 sm:ml-0 mt-1 sm:mt-0">{leave.reason}</p>

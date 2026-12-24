@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const path = require('path');
 
 // Prevent server crashes on unhandled network timeouts or rejections
@@ -1102,7 +1102,7 @@ async function sendAbsentEmail(student, date) {
         return;
     }
     try {
-        const url = 'https://kch-connect-0dvm.onrender.com';
+        const url = 'https://kch-connect-0dvm.onrender.com/';
         const studentClass = student.grade ? `Class ${student.grade}` : 'your class';
         const subject = `📋 ABSENTEE NOTICE - ${student.name} - ${date}`;
         const text = `📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${studentClass}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: ${url}\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
@@ -1172,8 +1172,7 @@ app.post('/api/attendance', (req, res) => {
 });
 
 app.get('/api/hifz-attendance', (req, res) => {
-    if (req.user.role === 'teacher') return res.json({});
-    if (!['admin', 'student', 'muhaffez'].includes(req.user.role)) return res.status(403).json({ error: 'Hifz attendance is not available for this role.' });
+    if (!['admin', 'student', 'teacher', 'muhaffez'].includes(req.user.role)) return res.status(403).json({ error: 'Hifz attendance is not available for this role.' });
     const data = readJSON(HIFZ_ATTENDANCE_FILE, {});
     let visible = attendanceTargetsFor(req.user, 'students');
     if (req.query.classify && req.query.classify !== 'All') {
@@ -1270,7 +1269,7 @@ app.post('/api/whatsapp/send-absent', async (req, res) => {
     const requestedIds = new Set(absentList.map(item => String(typeof item === 'object' ? item.id || item.rollId : item)));
     const drafts = students.filter(student => requestedIds.has(String(student.id)) || requestedIds.has(String(student.rollId))).map(student => {
         const studentClass = student.grade ? `Class ${student.grade}` : 'your class';
-        const message = `📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${studentClass}, was marked absent on ${targetDate} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
+        const message = `📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${studentClass}, was marked absent on ${targetDate} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com/\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
         return { studentId: student.id, phone: student.phone || student.contactNos || '', message };
     });
     res.json({ success: true, drafts });
@@ -1598,9 +1597,6 @@ app.get('/api/download/data/:type', async (req, res) => {
         return res.status(400).json({ error: 'Invalid data type.' });
     }
     if (req.user.role === 'student') return res.status(403).json({ error: 'Student data exports are not available.' });
-    if (type === 'hifz-attendance' && req.user.role === 'teacher') {
-        return res.status(403).json({ error: 'Hifz attendance export is not available for this role.' });
-    }
     const requestedFields = typeof req.query.fields === 'string' ? req.query.fields.split(',').filter(Boolean) : [];
     return sendExport(res, exportData(type, req.user, req.query), type, req.query.format || 'xlsx', requestedFields);
 });
@@ -1609,9 +1605,6 @@ app.get('/api/download/attendance/monthly', async (req, res) => {
     const month = String(req.query.month || new Date().toISOString().slice(0, 7));
     const type = req.query.type === 'hifz-attendance' ? 'hifz-attendance' : 'attendance';
     if (req.user.role === 'student') return res.status(403).json({ error: 'Student attendance exports are not available.' });
-    if (type === 'hifz-attendance' && req.user.role === 'teacher') {
-        return res.status(403).json({ error: 'Hifz attendance export is not available for this role.' });
-    }
     if (!/^\d{4}-\d{2}$/.test(month) || Number(month.slice(5)) < 1 || Number(month.slice(5)) > 12) {
         return res.status(400).json({ error: 'month must use YYYY-MM format.' });
     }
@@ -1738,7 +1731,7 @@ app.post('/api/refresh', async (req, res) => {
     if (!process.env.MEGA_EMAIL || !process.env.MEGA_PASSWORD) {
         return res.status(503).json({ error: 'Mega Cloud Storage is not configured.' });
     }
-    const types = ['students', 'teachers', 'muhaffezin', 'credentials', 'attendance', 'hifz-attendance', 'leaves', 'gallery', 'announcements'];
+    const types = ['students', 'teachers', 'muhaffezin', 'alumni', 'credentials', 'attendance', 'hifz-attendance', 'alumni-hifz-attendance', 'leaves', 'gallery', 'announcements'];
     let remoteData;
     try {
         remoteData = await loadDataFromMegaBatch(types);
