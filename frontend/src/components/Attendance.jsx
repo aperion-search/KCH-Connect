@@ -4,11 +4,17 @@ import axios from 'axios';
 import CustomDropdown from './CustomDropdown';
 import ExportSelector from './ExportSelector';
 
-export default function Attendance({ hifz = false }) {
-  const { students, teachers, muhaffezin, currentUser, showToast, attendance, hifzAttendance, leaves, markAttendance: markAttendanceContext, markAllPresent: markAllPresentContext, refreshData } = useApp();
+export default function Attendance({ hifz = false, alumni = false }) {
+  const { students, teachers, muhaffezin, alumni: alumniList, currentUser, showToast, attendance, hifzAttendance, alumniHifzAttendance, leaves, markAttendance: markAttendanceContext, markAlumniHifzAttendance, markAllPresent: markAllPresentContext, refreshData, getVisibleAlumni } = useApp();
   const [attendanceView, setAttendanceView] = useState('daily');
   const [selectedGrade, setSelectedGrade] = useState('All');
-  const [targetType, setTargetType] = useState('students');
+  const [targetType, setTargetType] = useState(() =>
+    currentUser?.role === 'teacher'
+      ? 'teachers'
+      : currentUser?.role === 'muhaffez'
+        ? 'muhaffezin'
+        : 'students'
+  );
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [refreshing, setRefreshing] = useState(false);
   const [scopedAttendance, setScopedAttendance] = useState(null);
@@ -16,29 +22,50 @@ export default function Attendance({ hifz = false }) {
   // Monthly view state
   const [yearMonth, setYearMonth] = useState(new Date().toISOString().slice(0, 7));
 
-  const attendanceData = hifz ? (hifzAttendance || {}) : (scopedAttendance || attendance || {});
-  const isStudent = currentUser?.role === 'student';
-  const canMark = hifz
+  const attendanceData = alumni
+    ? (scopedAttendance || alumniHifzAttendance || {})
+    : hifz
+      ? (hifzAttendance || {})
+      : (scopedAttendance || attendance || {});
+  const isStudent = ['student', 'alumni'].includes(currentUser?.role);
+  const canMark = alumni
     ? ['admin', 'muhaffez'].includes(currentUser?.role)
-    : ['admin', 'teacher', 'muhaffez'].includes(currentUser?.role);
+    : hifz
+    ? ['admin', 'muhaffez'].includes(currentUser?.role)
+    : (targetType === 'students' && ['admin', 'teacher', 'muhaffez'].includes(currentUser?.role))
+      || (targetType !== 'students' && currentUser?.role === 'admin');
 
   useEffect(() => {
     let active = true;
-    const url = hifz
-      ? `/api/hifz-attendance?classify=${encodeURIComponent(selectedGrade)}`
-      : `/api/attendance?scope=${encodeURIComponent(targetType)}&classify=${encodeURIComponent(selectedGrade)}`;
+    const url = alumni
+      ? '/api/alumni-hifz-attendance'
+      : hifz
+        ? `/api/hifz-attendance?classify=${encodeURIComponent(selectedGrade)}`
+        : `/api/attendance?scope=${encodeURIComponent(targetType)}&classify=${encodeURIComponent(selectedGrade)}`;
     axios.get(url).then(response => {
       if (active) setScopedAttendance(response.data || {});
     }).catch(error => {
       if (active) showToast(error.response?.data?.error || 'Failed to load attendance.', 'error');
     });
     return () => { active = false; };
-  }, [hifz, targetType, selectedGrade]);
+  }, [hifz, alumni, targetType, selectedGrade]);
 
   const markAttendance = async (targetDate, studentId, status) => {
+    if (alumni) {
+      const saved = await markAlumniHifzAttendance(targetDate, { [studentId]: status });
+      if (saved) {
+        const response = await axios.get('/api/alumni-hifz-attendance');
+        setScopedAttendance(response.data || {});
+      }
+      return;
+    }
     const saved = await markAttendanceContext(targetDate, studentId, status, targetType, hifz);
     if (saved) {
-      const url = hifz ? '/api/hifz-attendance' : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
+      const url = alumni
+        ? '/api/alumni-hifz-attendance'
+        : hifz
+          ? '/api/hifz-attendance'
+          : `/api/attendance?scope=${targetType}&classify=${encodeURIComponent(selectedGrade)}`;
       const response = await axios.get(url);
       setScopedAttendance(response.data || {});
     }
@@ -48,7 +75,15 @@ export default function Attendance({ hifz = false }) {
   const teacherAssignedClasses = teacherObj
     ? (Array.isArray(teacherObj.assignedClasses) ? teacherObj.assignedClasses : [teacherObj.assignedClass].filter(Boolean)).map(String)
     : [];
-  const attendanceTargets = targetType === 'teachers' ? teachers : targetType === 'muhaffezin' ? muhaffezin : students;
+  const attendanceTargets = alumni
+    ? (getVisibleAlumni ? getVisibleAlumni() : alumniList)
+    : hifz
+      ? students
+      : targetType === 'teachers'
+      ? teachers
+      : targetType === 'muhaffezin'
+        ? muhaffezin
+        : students;
 
   const gradesList = useMemo(() => {
     if (currentUser?.role === 'teacher') {
@@ -58,12 +93,12 @@ export default function Attendance({ hifz = false }) {
   }, [currentUser, teacherAssignedClasses, students]);
 
   useEffect(() => {
-    if (currentUser?.role === 'teacher' && teacherAssignedClasses.length > 0) {
+    if (!hifz && targetType === 'students' && currentUser?.role === 'teacher' && teacherAssignedClasses.length > 0) {
       if (!selectedGrade || selectedGrade === 'All' || !teacherAssignedClasses.includes(selectedGrade)) {
         setSelectedGrade(teacherAssignedClasses[0]);
       }
     }
-  }, [currentUser, teacherAssignedClasses, selectedGrade]);
+  }, [hifz, targetType, currentUser, teacherAssignedClasses, selectedGrade]);
 
   const gradeOrder = { '9': 1, '8': 2, '7': 3, '6': 4, '5': 5, '4': 6, '3': 7, '2': 8, '1': 9, 'ATFAAL': 10 };
 
@@ -74,11 +109,11 @@ export default function Attendance({ hifz = false }) {
         return String(s.rollId) === String(currentUser.studentId) || String(s.id) === String(currentUser.studentId);
       }
       if (currentUser?.role === 'teacher') {
-        if (teacherAssignedClasses.length > 0 && !teacherAssignedClasses.includes(String(s.grade))) {
+        if (targetType === 'students' && teacherAssignedClasses.length > 0 && !teacherAssignedClasses.includes(String(s.grade))) {
           return false;
         }
       }
-      if (selectedGrade !== 'All' && String(s.grade).trim() !== String(selectedGrade)) {
+      if (targetType === 'students' && selectedGrade !== 'All' && String(s.grade).trim() !== String(selectedGrade)) {
         return false;
       }
       return true;
@@ -114,6 +149,19 @@ export default function Attendance({ hifz = false }) {
   const handleMarkAllToggle = async () => {
     const targetStatus = allArePresent ? 'N/A' : 'Present';
     const updatedRecords = { ...(attendanceData[date] || {}) };
+    if (alumni) {
+      filteredStudents.forEach(person => {
+        updatedRecords[person.id] = targetStatus;
+        if (person.rollId) updatedRecords[person.rollId] = targetStatus;
+      });
+      const saved = await markAlumniHifzAttendance(date, updatedRecords);
+      if (saved) {
+        const response = await axios.get('/api/alumni-hifz-attendance');
+        setScopedAttendance(response.data || {});
+        showToast(`All filtered alumni marked as ${targetStatus}`);
+      }
+      return;
+    }
     filteredStudents.forEach(s => {
       const currentStatus = getStudentStatus(s);
       const hasLeave = leaves && leaves.some(l =>
@@ -156,8 +204,8 @@ export default function Attendance({ hifz = false }) {
     <div className="animate-fade-in max-w-7xl mx-auto pb-12">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{hifz ? 'Hifz Attendance' : 'Attendance Management'}</h1>
-          <p className="text-gray-500 mt-1 text-sm">Track and manage daily & monthly attendance</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{alumni ? 'Alumni Hifz Attendance' : hifz ? 'Hifz Attendance' : 'Attendance Management'}</h1>
+          <p className="text-gray-500 mt-1 text-sm">{alumni ? 'Track Hifz attendance for alumni students only' : 'Track and manage daily & monthly attendance'}</p>
         </div>
         <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-xl">
           <button
@@ -180,7 +228,7 @@ export default function Attendance({ hifz = false }) {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
-        {!hifz && currentUser?.role === 'admin' && (
+        {!hifz && !alumni && currentUser?.role === 'admin' && (
           <div className="px-4 sm:px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Attendance category">
             {[['students', 'Students'], ['teachers', 'Teachers'], ['muhaffezin', 'Muhaffiz Kiram']].map(([value, label]) => (
               <button
@@ -222,7 +270,7 @@ export default function Attendance({ hifz = false }) {
               </div>
             )}
 
-            {!isStudent && targetType === 'students' && (
+            {!alumni && !isStudent && targetType === 'students' && (
               <div className="flex items-center gap-2">
                 <label className="text-sm font-medium text-gray-700">Classify:</label>
                 <CustomDropdown
@@ -249,7 +297,7 @@ export default function Attendance({ hifz = false }) {
               </button>
             )}
 
-            {attendanceView === 'monthly' && !isStudent && (
+            {attendanceView === 'monthly' && !isStudent && !alumni && (
               <ExportSelector title="Export Attendance" types={['attendance', 'hifz-attendance']} defaultType={hifz ? 'hifz-attendance' : 'attendance'} />
             )}
           </div>
@@ -260,7 +308,7 @@ export default function Attendance({ hifz = false }) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 bg-gray-50/50">
-                  <th className="px-4 sm:px-6 py-4 font-medium">{targetType === 'students' ? 'Student' : targetType === 'teachers' ? 'Teacher' : 'Muhaffiz'}</th>
+                  <th className="px-4 sm:px-6 py-4 font-medium">{alumni ? 'Alumni' : targetType === 'students' ? 'Student' : targetType === 'teachers' ? 'Teacher' : 'Muhaffiz'}</th>
                   <th className="px-4 sm:px-6 py-4 font-medium hidden sm:table-cell w-28">Class / ID</th>
                   <th className="px-4 sm:px-6 py-4 font-medium text-center w-28">Status</th>
                 </tr>
@@ -348,7 +396,7 @@ export default function Attendance({ hifz = false }) {
                                 <i className="fa-solid fa-phone text-sm"></i>
                               </a>
                               <a
-                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Attendance update: ${student.name} (${student.grade || 'Class'}) was marked absent on ${date}. View attendance or submit a leave request: ${(import.meta.env.VITE_BASE_URL || window.location.origin).replace(/\/+$/, '')}/app`)}`}
+                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${student.grade ? `Class ${student.grade}` : 'your class'}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors flex items-center justify-center"

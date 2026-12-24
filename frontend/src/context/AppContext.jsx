@@ -20,8 +20,10 @@ export const AppProvider = ({ children }) => {
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
   const [muhaffezin, setMuhaffezin] = useState([]);
+  const [alumni, setAlumni] = useState([]);
   const [attendance, setAttendance] = useState({});
   const [hifzAttendance, setHifzAttendance] = useState({});
+  const [alumniHifzAttendance, setAlumniHifzAttendance] = useState({});
   const [leaves, setLeaves] = useState([]);
   const [gallery, setGallery] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,12 +53,14 @@ export const AppProvider = ({ children }) => {
   const fetchData = async (role = currentUser?.role) => {
     try {
       setSyncStatus('Syncing...');
-      const [studRes, teachRes, muhaffezRes, attRes, hifzAttRes, leaveRes, galRes] = await Promise.all([
+      const [studRes, teachRes, muhaffezRes, alumniRes, attRes, hifzAttRes, alumniHifzRes, leaveRes, galRes] = await Promise.all([
         axios.get('/api/students'),
         axios.get('/api/teachers'),
         axios.get('/api/muhaffezin'),
+        axios.get('/api/alumni'),
         axios.get('/api/attendance'),
         role === 'teacher' ? Promise.resolve({ data: {} }) : axios.get('/api/hifz-attendance'),
+        ['teacher'].includes(role) ? Promise.resolve({ data: {} }) : axios.get('/api/alumni-hifz-attendance'),
         axios.get('/api/leaves'),
         axios.get('/api/gallery')
       ]);
@@ -64,8 +68,10 @@ export const AppProvider = ({ children }) => {
       setStudents(studRes.data || []);
       setTeachers(teachRes.data || []);
       setMuhaffezin(muhaffezRes.data || []);
+      setAlumni(alumniRes.data || []);
       setAttendance(attRes.data || {});
       setHifzAttendance(hifzAttRes.data || {});
+      setAlumniHifzAttendance(alumniHifzRes.data || {});
       setLeaves(leaveRes.data || []);
       setGallery(galRes.data || []);
       setSyncStatus('Synced');
@@ -193,6 +199,21 @@ export const AppProvider = ({ children }) => {
   };
 
   // Mark all present
+  const markAlumniHifzAttendance = async (date, records) => {
+    try {
+      await axios.post('/api/alumni-hifz-attendance', { date, records });
+      setAlumniHifzAttendance(prev => ({
+        ...prev,
+        [date]: { ...(prev[date] || {}), ...records }
+      }));
+      showToast('Alumni Hifz attendance updated.');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to save alumni attendance.', 'error');
+      return false;
+    }
+  };
+
   const markAllPresent = async (date, updates, targetType = 'students', hifz = false) => {
     try {
       const current = hifz ? hifzAttendance : attendance;
@@ -378,6 +399,48 @@ export const AppProvider = ({ children }) => {
     }
   };
 
+  const addAlumni = async (person) => {
+    try {
+      const response = await axios.post('/api/alumni', person);
+      setAlumni(prev => [...prev, response.data.alumni]);
+      showCloudSyncResult('Alumni', 'added', true);
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to add alumni.', 'error');
+      return false;
+    }
+  };
+
+  const updateAlumni = async (id, updated) => {
+    try {
+      const response = await axios.put(`/api/alumni/${encodeURIComponent(id)}`, updated);
+      setAlumni(prev => prev.map(person =>
+        String(person.id) === String(id) || String(person.rollId) === String(id)
+          ? response.data.alumni
+          : person
+      ));
+      showToast('Alumni updated!');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to update alumni.', 'error');
+      return false;
+    }
+  };
+
+  const deleteAlumni = async (id) => {
+    try {
+      await axios.delete(`/api/alumni/${encodeURIComponent(id)}`);
+      setAlumni(prev => prev.filter(person =>
+        String(person.id) !== String(id) && String(person.rollId) !== String(id)
+      ));
+      showToast('Alumni removed!');
+      return true;
+    } catch (error) {
+      showToast(error.response?.data?.error || 'Failed to remove alumni.', 'error');
+      return false;
+    }
+  };
+
   const saveGallery = async (updatedFolders) => {
     try {
       setGallery(updatedFolders);
@@ -388,6 +451,25 @@ export const AppProvider = ({ children }) => {
   };
 
   // Compute visible students based on role
+  const visibleAlumni = useMemo(() => {
+    if (!currentUser) return [];
+    if (currentUser.role === 'admin') return alumni;
+    if (currentUser.role === 'alumni') {
+      return alumni.filter(person =>
+        String(person.rollId || person.id) === String(currentUser.studentId || currentUser.id)
+      );
+    }
+    if (currentUser.role === 'muhaffez') {
+      const muhaffez = muhaffezin.find(item => String(item.id) === String(currentUser.id));
+      const ids = new Set((muhaffez?.alumniIds || []).map(value => String(value ?? '').trim()));
+      return alumni.filter(person =>
+        ids.has(String(person.id ?? '').trim()) || ids.has(String(person.rollId ?? '').trim())
+      );
+    }
+    return [];
+  }, [currentUser, alumni, muhaffezin]);
+  const getVisibleAlumni = useCallback(() => visibleAlumni, [visibleAlumni]);
+
   const visibleStudents = useMemo(() => {
     if (!currentUser) return [];
     let list = [];
@@ -420,8 +502,10 @@ export const AppProvider = ({ children }) => {
       students,
       teachers,
       muhaffezin,
+      alumni,
       attendance,
       hifzAttendance,
+      alumniHifzAttendance,
       leaves,
       gallery,
       loading,
@@ -437,6 +521,7 @@ export const AppProvider = ({ children }) => {
       managePassword,
       markAttendance,
       markAllPresent,
+      markAlumniHifzAttendance,
       submitLeave,
       updateLeaveStatus,
       deleteLeave,
@@ -450,7 +535,11 @@ export const AppProvider = ({ children }) => {
       addMuhaffez,
       updateMuhaffez,
       deleteMuhaffez,
-      getVisibleStudents
+      addAlumni,
+      updateAlumni,
+      deleteAlumni,
+      getVisibleStudents,
+      getVisibleAlumni
     }}>
       {children}
     </AppContext.Provider>

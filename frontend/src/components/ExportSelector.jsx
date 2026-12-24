@@ -7,6 +7,7 @@ const fieldOptions = {
   students: ['id', 'rollId', 'name', 'grade', 'division', 'phone', 'email', 'gender', 'hifzStatus'],
   teachers: ['id', 'name', 'phone', 'email', 'assignedClasses'],
   muhaffezin: ['id', 'name', 'phone', 'studentIds'],
+  alumni: ['id', 'rollId', 'name', 'phone', 'email', 'gender', 'hifzStatus'],
   attendance: ['date', 'studentId', 'status'],
   'hifz-attendance': ['date', 'studentId', 'status'],
   leaves: ['id', 'sId', 'type', 'reason', 'start', 'end', 'status', 'submittedAt'],

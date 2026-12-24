@@ -28,6 +28,7 @@ export default function Sidebar() {
     navItems.splice(1, 0,
       { id: 'attendance', label: 'Attendance', icon: 'fa-clipboard-user' },
       { id: 'hifz-attendance', label: 'Hifz Attendance', icon: 'fa-book-quran' },
+      { id: 'alumni-hifz-attendance', label: 'Alumni Attendance', icon: 'fa-user-graduate' },
       { id: 'leaves', label: 'Leaves', icon: 'fa-envelope-open-text' },
       { id: 'announcements', label: 'Announcements', icon: 'fa-bullhorn' },
       { id: 'gallery', label: 'Gallery', icon: 'fa-images' },
@@ -43,10 +44,19 @@ export default function Sidebar() {
     );
   } else if (currentUser?.role === 'muhaffez') {
     navItems.splice(1, 0,
+      { id: 'attendance', label: 'My Attendance', icon: 'fa-clipboard-user' },
       { id: 'hifz-attendance', label: 'Hifz Attendance', icon: 'fa-book-quran' },
+      { id: 'alumni-hifz-attendance', label: 'Alumni Attendance', icon: 'fa-user-graduate' },
       { id: 'leaves', label: 'Leaves', icon: 'fa-envelope-open-text' },
       { id: 'students', label: 'My Students', icon: 'fa-users' },
       { id: 'announcements', label: 'Announcements', icon: 'fa-bullhorn' }
+    );
+  } else if (currentUser?.role === 'alumni') {
+    navItems.splice(1, 0,
+      { id: 'alumni-hifz-attendance', label: 'My Hifz Attendance', icon: 'fa-user-graduate' },
+      { id: 'leaves', label: 'Leaves', icon: 'fa-envelope-open-text' },
+      { id: 'announcements', label: 'Announcements', icon: 'fa-bullhorn' },
+      { id: 'gallery', label: 'Gallery', icon: 'fa-images' }
     );
   } else if (currentUser?.role === 'student') {
     navItems.splice(1, 0,

@@ -110,6 +110,7 @@ export default function App() {
                   {activeTab === 'dashboard' && <Dashboard />}
                   {activeTab === 'attendance' && <Attendance />}
                   {activeTab === 'hifz-attendance' && <Attendance hifz />}
+                  {activeTab === 'alumni-hifz-attendance' && <Attendance alumni />}
                   {activeTab === 'leaves' && <Leaves />}
                   {activeTab === 'announcements' && <Announcements />}
                   {activeTab === 'management' && <Management />}

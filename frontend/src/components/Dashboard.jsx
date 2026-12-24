@@ -5,12 +5,14 @@ import CustomDropdown from './CustomDropdown';
 import ExportSelector from './ExportSelector';
 
 export default function Dashboard() {
-  const { currentUser, students, teachers, muhaffezin, attendance, leaves, currentDate, getVisibleStudents, setActiveTab, syncStatus, updateStudent, showToast, changePassword } = useApp();
+  const { currentUser, students, alumni, teachers, muhaffezin, attendance, leaves, currentDate, getVisibleStudents, setActiveTab, syncStatus, updateStudent, updateAlumni, showToast, changePassword } = useApp();
   const visibleStudents = useMemo(() => getVisibleStudents(), [currentUser, students, getVisibleStudents]);
 
   const userData = currentUser?.role === 'student'
     ? students.find(s => String(s.rollId || s.id) === String(currentUser.studentId || currentUser.id))
-    : null;
+    : currentUser?.role === 'alumni'
+      ? alumni.find(person => String(person.rollId || person.id) === String(currentUser.studentId || currentUser.id))
+      : null;
   const teacherDetails = currentUser?.role === 'teacher'
     ? teachers.find(item => String(item.id) === String(currentUser.id))
     : null;
@@ -52,10 +54,12 @@ export default function Dashboard() {
   const handleUpdateHifz = async (newStatus) => {
     setHifzStatus(newStatus);
     if (userData) {
-      await updateStudent(userData.id || userData.rollId, {
-        ...userData,
-        hifzStatus: newStatus
-      });
+      const payload = { ...userData, hifzStatus: newStatus };
+      if (currentUser?.role === 'alumni') {
+        await updateAlumni(userData.id || userData.rollId, payload);
+      } else {
+        await updateStudent(userData.id || userData.rollId, payload);
+      }
       showToast('Hifz status updated successfully!');
     }
   };
@@ -78,10 +82,12 @@ export default function Dashboard() {
       const photoUrl = uploadRes.data.url;
 
       if (userData) {
-        await updateStudent(userData.id || userData.rollId, {
-          ...userData,
-          photo: photoUrl
-        });
+        const payload = { ...userData, photo: photoUrl };
+        if (currentUser?.role === 'alumni') {
+          await updateAlumni(userData.id || userData.rollId, payload);
+        } else {
+          await updateStudent(userData.id || userData.rollId, payload);
+        }
         showToast('Profile photo updated successfully!');
       }
     } catch (err) {
@@ -152,7 +158,7 @@ export default function Dashboard() {
   }).length;
 
   // Pending leaves (admin/teacher view only — teachers see only their class)
-  const pendingLeaves = currentUser?.role !== 'student'
+  const pendingLeaves = !['student', 'alumni'].includes(currentUser?.role)
     ? leaves.filter(l => {
         if (l.status !== 'Pending') return false;
         if (currentUser?.role === 'teacher') {
@@ -162,7 +168,7 @@ export default function Dashboard() {
       })
     : [];
 
-  const dashboardContent = currentUser?.role !== 'student' ? (
+  const dashboardContent = !['student', 'alumni'].includes(currentUser?.role) ? (
     <>
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 mb-8">
@@ -206,7 +212,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {currentUser?.role !== 'student' && (
+        {![ 'student', 'alumni' ].includes(currentUser?.role) && (
           <div
             onClick={() => setActiveTab('leaves')}
             className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md hover:shadow-lg cursor-pointer"
@@ -463,7 +469,7 @@ export default function Dashboard() {
             </span>
           </p>
         </div>
-        {currentUser?.role !== 'student' && (
+        {![ 'student', 'alumni' ].includes(currentUser?.role) && (
           <ExportSelector
             title="Export Data"
             defaultType={currentUser?.role === 'teacher' ? 'attendance' : 'students'}
@@ -474,7 +480,7 @@ export default function Dashboard() {
 
       {dashboardContent}
 
-      {currentUser?.role !== 'student' && (
+      {![ 'student', 'alumni' ].includes(currentUser?.role) && (
         <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6">
           <h2 className="font-semibold text-gray-800 mb-4">
             <i className="fa-solid fa-id-card mr-2 text-primary-600"></i>Account Details
