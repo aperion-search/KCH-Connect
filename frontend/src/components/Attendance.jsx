@@ -316,6 +316,8 @@ export default function Attendance({ hifz = false, alumni = false }) {
               <tbody className="divide-y divide-gray-50">
                 {filteredStudents.map((student) => {
                   const currentStatus = getStudentStatus(student);
+                  const hifzPhone = String(student.phone || student.contactNos || '').replace(/[^0-9]/g, '');
+                  const hifzNotice = `📋 HIFZ ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name}, was marked absent from Hifz attendance on ${date}.\n\nPlease ensure your child attends the next Hifz session and completes all pending lessons.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com/\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
 
                   return (
                     <tr key={student.id} className="hover:bg-gray-50/50 transition-colors">
@@ -396,7 +398,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                                 <i className="fa-solid fa-phone text-sm"></i>
                               </a>
                               <a
-                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${student.grade ? `Class ${student.grade}` : 'your class'}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`)}`}
+                                href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${student.grade ? `Class ${student.grade}` : 'your class'}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com/\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors flex items-center justify-center"
@@ -405,6 +407,17 @@ export default function Attendance({ hifz = false, alumni = false }) {
                                 <i className="fa-brands fa-whatsapp text-sm"></i>
                               </a>
                             </div>
+                          )}
+                          {hifz && currentStatus === 'Absent' && hifzPhone && canMark && (
+                            <a
+                              href={`https://wa.me/91${hifzPhone}?text=${encodeURIComponent(hifzNotice)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors"
+                              title="Send Hifz absentee notice"
+                            >
+                              <i className="fa-brands fa-whatsapp"></i>
+                            </a>
                           )}
                         </div>
                       </td>
