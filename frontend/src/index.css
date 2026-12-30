@@ -54,8 +54,21 @@ html {
   scroll-behavior: smooth;
 }
 
+.app-glass,
+.app-glass [class*="overflow-y-auto"],
+.app-glass [class*="overflow-auto"],
+.app-glass [class*="overflow-x-auto"],
+.app-glass [class*="overflow-y-scroll"] {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
 .app-glass {
   background-color: #e8eef7;
+}
+
+.app-glass.bg-arabic {
+  background-color: #061224;
 }
 
 [class*="bg-white"],
@@ -101,7 +114,7 @@ html {
 }
 
 .login-glass-panel {
-  background: rgb(6 18 36 / 70%);
+  background: rgb(255 255 255 / 12%);
   backdrop-filter: blur(30px) saturate(165%);
   -webkit-backdrop-filter: blur(30px) saturate(165%);
   box-shadow:
@@ -142,18 +155,45 @@ html {
     inset 0 1px 0 rgb(255 255 255 / 72%);
 }
 
-button,
-a,
-input,
-select,
-textarea,
-[role="button"] {
-  transition-duration: 180ms;
+.app-glass button,
+.app-glass a,
+.app-glass input,
+.app-glass select,
+.app-glass textarea,
+.app-glass [role="button"] {
+  transition-duration: 140ms;
   transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.app-glass [class*="hover:bg-"]:hover,
+.app-glass button:hover:not(:disabled),
+.app-glass a:hover,
+.app-glass [role="button"]:hover {
+  background-color: rgb(255 255 255 / 18%) !important;
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border-color: rgb(212 175 55 / 48%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    0 8px 20px rgb(6 18 36 / 10%);
+}
+
+.app-glass button:hover:not(:disabled),
+.app-glass a:hover,
+.app-glass [role="button"]:hover {
+  transform: translateY(-1px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
+    scroll-behavior: auto;
+  }
+
+  .app-glass,
+  .app-glass [class*="overflow-y-auto"],
+  .app-glass [class*="overflow-auto"],
+  .app-glass [class*="overflow-x-auto"],
+  .app-glass [class*="overflow-y-scroll"] {
     scroll-behavior: auto;
   }
 

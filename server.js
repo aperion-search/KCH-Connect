@@ -130,6 +130,8 @@ function studentIdentifiersConflict(students, id, rollId, exceptIndex = -1) {
     );
 }
 
+const ATTENDANCE_STATUSES = new Set(['Present', 'Absent', 'Leave', 'Late', 'N/A']);
+
 function identityKey(value) {
     return String(value ?? '').trim();
 }
@@ -1156,7 +1158,7 @@ app.post('/api/attendance', (req, res) => {
     const allowed = new Set(visible.flatMap(student => [String(student.id), String(student.rollId)]));
     for (const [id, status] of Object.entries(records)) {
         if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark attendance for an unassigned student.' });
-        if (!['Present', 'Absent', 'Leave', 'Late', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+        if (!ATTENDANCE_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
     }
     const previousDate = attendance[date] || {};
     attendance[date] = { ...previousDate, ...records };
@@ -1200,7 +1202,7 @@ app.post('/api/hifz-attendance', (req, res) => {
     const allowed = new Set(visible.flatMap(student => [String(student.id), String(student.rollId)]));
     for (const [id, status] of Object.entries(records)) {
         if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark Hifz attendance for an unassigned student.' });
-        if (!['Present', 'Absent', 'Leave', 'Late', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+        if (!ATTENDANCE_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
     }
     const attendance = readJSON(HIFZ_ATTENDANCE_FILE, {});
     attendance[date] = { ...(attendance[date] || {}), ...records };
@@ -1253,7 +1255,7 @@ app.post('/api/alumni-hifz-attendance', (req, res) => {
     const allowed = new Set(allowedAlumni.flatMap(person => [String(person.id), String(person.rollId)]));
     for (const [id, status] of Object.entries(records)) {
         if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark attendance for an unassigned alumni student.' });
-        if (!['Present', 'Absent', 'Leave', 'Late', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+        if (!ATTENDANCE_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
     }
     const attendance = readJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, {});
     attendance[date] = { ...(attendance[date] || {}), ...records };

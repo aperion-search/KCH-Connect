@@ -14,7 +14,7 @@ export default function Login() {
   };
 
   return (
-    <div className="app-glass absolute inset-0 z-[100] flex flex-col justify-center items-center px-4">
+    <div className="app-glass bg-arabic absolute inset-0 z-[100] flex flex-col justify-center items-center px-4">
       <div className="login-glass-panel p-8 rounded-2xl shadow-2xl max-w-md w-full border border-madrasa-gold/40 relative overflow-hidden">
         <div className="text-center mb-6 mt-4">
           <div className="flex justify-center items-center mb-4">
