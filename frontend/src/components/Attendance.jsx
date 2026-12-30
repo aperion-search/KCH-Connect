@@ -300,7 +300,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
               </button>
             )}
 
-            {attendanceView === 'monthly' && !isStudent && !alumni && (
+            {attendanceView === 'monthly' && !isStudent && !alumni && currentUser?.role === 'admin' && (
               <ExportSelector title="Export Attendance" types={['attendance', 'hifz-attendance']} defaultType={hifz ? 'hifz-attendance' : 'attendance'} />
             )}
           </div>

@@ -18,7 +18,7 @@ export default function Dashboard() {
     ? teachers.find(item => String(item.id) === String(currentUser.id))
     : null;
   const muhaffezDetails = currentUser?.role === 'muhaffez'
-    ? muhaffezin.find(item => String(item.id) === String(currentUser.id))
+    ? muhaffezin.find(item => String(item.id ?? '').trim() === String(currentUser.id ?? '').trim())
     : null;
   const allottedStudents = currentUser?.role === 'muhaffez'
     ? [
@@ -475,7 +475,7 @@ export default function Dashboard() {
             </span>
           </p>
         </div>
-        {![ 'student', 'alumni' ].includes(currentUser?.role) && (
+        {currentUser?.role === 'admin' && (
           <ExportSelector
             title="Export Data"
             defaultType={currentUser?.role === 'teacher' ? 'attendance' : 'students'}

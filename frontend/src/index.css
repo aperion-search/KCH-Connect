@@ -49,3 +49,87 @@ input[type="number"]::-webkit-outer-spin-button {
 .animate-fade-in {
   animation: fadeIn 0.3s ease-in-out forwards;
 }
+
+html {
+  scroll-behavior: smooth;
+}
+
+.app-glass [class*="bg-white"],
+.app-glass [class*="bg-gray-50"],
+.app-glass [class*="bg-gray-100"],
+.app-glass [class*="bg-slate-50"],
+.app-glass [class*="bg-slate-100"],
+.app-glass [class*="bg-blue-50"],
+.app-glass [class*="bg-green-50"],
+.app-glass [class*="bg-red-50"],
+.app-glass [class*="bg-yellow-50"],
+.app-glass [class*="bg-amber-50"],
+.app-glass [class*="bg-emerald-100"] {
+  background-color: rgb(255 255 255 / 42%) !important;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-color: rgb(212 175 55 / 26%);
+}
+
+.app-glass [class~="bg-madrasa-blue"],
+.app-glass [class~="bg-primary-600"] {
+  background-color: rgb(5 35 76 / 78%) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.app-glass [class~="bg-madrasa-gold"] {
+  background-color: rgb(212 175 55 / 76%) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.app-glass [class~="bg-green-600"],
+.app-glass [class~="bg-emerald-600"],
+.app-glass [class~="bg-emerald-700"] {
+  background-color: rgb(5 150 105 / 76%) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.app-glass [class~="bg-red-600"] {
+  background-color: rgb(220 38 38 / 76%) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.app-glass [class~="bg-blue-600"] {
+  background-color: rgb(37 99 235 / 76%) !important;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.app-glass [class*="rounded-2xl"][class*="shadow"],
+.app-glass [class*="rounded-3xl"][class*="shadow"] {
+  box-shadow: 0 16px 42px rgb(7 31 68 / 9%);
+}
+
+.app-glass button,
+.app-glass a,
+.app-glass input,
+.app-glass select,
+.app-glass textarea,
+.app-glass [role="button"] {
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

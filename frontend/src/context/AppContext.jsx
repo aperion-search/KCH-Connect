@@ -460,8 +460,8 @@ export const AppProvider = ({ children }) => {
       );
     }
     if (currentUser.role === 'muhaffez') {
-      const muhaffez = muhaffezin.find(item => String(item.id) === String(currentUser.id));
-      const ids = new Set((muhaffez?.alumniIds || []).map(value => String(value ?? '').trim()));
+      const muhaffez = muhaffezin.find(item => String(item.id ?? '').trim() === String(currentUser.id ?? '').trim());
+      const ids = new Set((muhaffez?.alumniIds || []).map(value => String(value ?? '').trim()).filter(Boolean));
       return alumni.filter(person =>
         ids.has(String(person.id ?? '').trim()) || ids.has(String(person.rollId ?? '').trim())
       );
