@@ -55,11 +55,11 @@ export default function App() {
   }
 
   return (
-    <div className="app-glass h-screen w-full flex flex-col overflow-hidden bg-gradient-to-br from-slate-100 via-blue-50 to-amber-50 text-gray-800">
+    <div className="app-glass h-screen w-full flex flex-col overflow-hidden text-gray-800">
       <div className="flex flex-1 h-full relative overflow-hidden">
         <Sidebar />
 
-        <main className="flex-1 flex flex-col h-full relative overflow-hidden bg-gradient-to-br from-blue-50/40 via-transparent to-amber-50/50">
+        <main className="flex-1 flex flex-col h-full relative overflow-hidden bg-transparent">
           <header className="bg-madrasa-blue h-16 border-b border-madrasa-gold/30 flex items-center justify-between px-4 sm:px-6 z-20 shadow-md flex-shrink-0">
             <div className="flex min-w-0 items-center pl-14 sm:pl-0">
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-madrasa-blue p-1 sm:mr-2">

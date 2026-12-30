@@ -14,8 +14,8 @@ export default function Login() {
   };
 
   return (
-    <div className="absolute inset-0 z-[100] flex flex-col justify-center items-center bg-arabic px-4">
-      <div className="bg-[#0f172a]/80 backdrop-blur-md p-8 rounded-2xl shadow-2xl max-w-md w-full border border-madrasa-gold/40 relative overflow-hidden">
+    <div className="app-glass absolute inset-0 z-[100] flex flex-col justify-center items-center px-4">
+      <div className="login-glass-panel p-8 rounded-2xl shadow-2xl max-w-md w-full border border-madrasa-gold/40 relative overflow-hidden">
         <div className="text-center mb-6 mt-4">
           <div className="flex justify-center items-center mb-4">
             <img
@@ -39,7 +39,7 @@ export default function Login() {
               value={loginId}
               onChange={(e) => setLoginId(e.target.value)}
               placeholder="Login ID"
-              className="w-full pl-11 pr-4 py-3 bg-[#1e293b]/70 border border-madrasa-gold/30 text-white rounded-xl focus:ring-2 focus:ring-madrasa-gold outline-none transition-all placeholder-gray-500"
+              className="w-full pl-11 pr-4 py-3 bg-white/10 border border-madrasa-gold/30 text-white rounded-xl focus:ring-2 focus:ring-madrasa-gold outline-none transition-all placeholder-gray-400 backdrop-blur-md"
             />
           </div>
           <div className="relative">
@@ -50,7 +50,7 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Password"
-              className="w-full pl-11 pr-12 py-3 bg-[#1e293b]/70 border border-madrasa-gold/30 text-white rounded-xl focus:ring-2 focus:ring-madrasa-gold outline-none transition-all placeholder-gray-500"
+              className="w-full pl-11 pr-12 py-3 bg-white/10 border border-madrasa-gold/30 text-white rounded-xl focus:ring-2 focus:ring-madrasa-gold outline-none transition-all placeholder-gray-400 backdrop-blur-md"
             />
             <button
               type="button"
@@ -68,7 +68,7 @@ export default function Login() {
                 type="checkbox"
                 checked={remember}
                 onChange={(e) => setRemember(e.target.checked)}
-                className="mr-2 rounded bg-[#1e293b] border-madrasa-gold/30 text-madrasa-gold focus:ring-madrasa-gold focus:ring-offset-0"
+                className="mr-2 rounded bg-white/10 border-madrasa-gold/30 text-madrasa-gold focus:ring-madrasa-gold focus:ring-offset-0"
               />
               Remember me
             </label>
@@ -76,7 +76,7 @@ export default function Login() {
 
           <button
             type="submit"
-            className="w-full bg-gradient-to-r from-madrasa-gold to-yellow-600 text-[#061224] font-bold text-lg py-3.5 rounded-xl hover:opacity-90 shadow-[0_0_15px_rgba(212,175,55,0.4)] mt-2 transition-all cursor-pointer"
+            className="w-full bg-madrasa-gold/80 backdrop-blur-xl border border-madrasa-lightgold/60 text-[#061224] font-bold text-lg py-3.5 rounded-xl hover:opacity-90 shadow-[0_0_24px_rgba(212,175,55,0.28)] mt-2 transition-all cursor-pointer"
           >
             Sign In
           </button>

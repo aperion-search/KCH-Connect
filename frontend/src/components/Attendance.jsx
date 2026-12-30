@@ -9,11 +9,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
   const [attendanceView, setAttendanceView] = useState('daily');
   const [selectedGrade, setSelectedGrade] = useState('All');
   const [targetType, setTargetType] = useState(() =>
-    currentUser?.role === 'teacher'
-      ? 'teachers'
-      : currentUser?.role === 'muhaffez'
-        ? 'muhaffezin'
-        : 'students'
+    currentUser?.role === 'muhaffez' ? 'muhaffezin' : 'students'
   );
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [refreshing, setRefreshing] = useState(false);
@@ -374,6 +370,14 @@ export default function Attendance({ hifz = false, alumni = false }) {
                                 <i className="fa-solid fa-plane-departure"></i>
                               </button>
                               <button
+                                onClick={() => markAttendance(date, student.id, 'Late')}
+                                title="Late"
+                                aria-label={`Mark ${student.name} late`}
+                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Late' ? 'bg-amber-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-amber-800 hover:bg-amber-100/60 border border-amber-300/60 backdrop-blur-sm'}`}
+                              >
+                                <i className="fa-solid fa-clock"></i>
+                              </button>
+                              <button
                                 onClick={() => markAttendance(date, student.id, 'N/A')}
                                 title="N/A"
                                 className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'N/A' ? 'bg-slate-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-gray-700 hover:bg-slate-100/60 border border-slate-300/60 backdrop-blur-sm'}`}
@@ -395,6 +399,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                             currentStatus === 'Present' ? 'bg-green-100/45 backdrop-blur-sm text-green-800 border border-green-300/50' :
                             currentStatus === 'Absent' ? 'bg-red-100/45 backdrop-blur-sm text-red-800 border border-red-300/50' :
                             currentStatus === 'Leave' ? 'bg-blue-100/45 backdrop-blur-sm text-blue-800 border border-blue-300/50' :
+                            currentStatus === 'Late' ? 'bg-amber-100/45 backdrop-blur-sm text-amber-800 border border-amber-300/50' :
                             'bg-white/45 backdrop-blur-sm text-gray-700 border border-slate-300/50'
                           }`}>
                             {currentStatus}
@@ -485,11 +490,12 @@ export default function Attendance({ hifz = false, alumni = false }) {
                         if (status === 'Present') badgeColor = 'bg-green-200/45 text-green-900 font-bold';
                         else if (status === 'Absent') badgeColor = 'bg-red-200/45 text-red-900 font-bold';
                         else if (status === 'Leave') badgeColor = 'bg-blue-200/45 text-blue-900 font-bold';
+                        else if (status === 'Late') badgeColor = 'bg-amber-200/45 text-amber-900 font-bold';
                         else if (status === 'N/A') badgeColor = 'bg-slate-200/35 text-gray-700';
 
                         return (
                           <td key={day} className={`p-1 border border-madrasa-gold/15 backdrop-blur-sm ${badgeColor}`}>
-                            {status === 'Present' ? 'P' : status === 'Absent' ? 'A' : status === 'Leave' ? 'L' : status === 'N/A' ? '-' : '-'}
+                            {status === 'Present' ? 'P' : status === 'Absent' ? 'A' : status === 'Leave' ? 'L' : status === 'Late' ? 'T' : status === 'N/A' ? '-' : '-'}
                           </td>
                         );
                       })}

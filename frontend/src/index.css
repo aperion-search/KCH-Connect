@@ -55,13 +55,7 @@ html {
 }
 
 .app-glass {
-  background-color: #e8f0fb;
-  background-image:
-    radial-gradient(ellipse at 12% 8%, rgb(59 130 246 / 34%), transparent 36%),
-    radial-gradient(ellipse at 88% 18%, rgb(212 175 55 / 30%), transparent 34%),
-    radial-gradient(ellipse at 54% 92%, rgb(37 99 235 / 22%), transparent 40%),
-    linear-gradient(135deg, #e6effc, #f8fafc 54%, #fff8e6) !important;
-  background-attachment: fixed;
+  background-color: #e8eef7;
 }
 
 [class*="bg-white"],
@@ -75,9 +69,9 @@ html {
 [class*="bg-yellow-50"],
 [class*="bg-amber-50"],
 [class*="bg-emerald-100"] {
-  background-color: rgb(255 255 255 / 42%) !important;
-  backdrop-filter: blur(28px) saturate(170%);
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  background-color: rgb(255 255 255 / 30%) !important;
+  backdrop-filter: blur(30px) saturate(175%);
+  -webkit-backdrop-filter: blur(30px) saturate(175%);
   border-color: rgb(212 175 55 / 32%) !important;
 }
 
@@ -104,6 +98,21 @@ html {
   background-color: rgb(212 175 55 / 64%) !important;
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.login-glass-panel {
+  background: rgb(6 18 36 / 70%);
+  backdrop-filter: blur(30px) saturate(165%);
+  -webkit-backdrop-filter: blur(30px) saturate(165%);
+  box-shadow:
+    0 28px 80px rgb(6 18 36 / 32%),
+    inset 0 1px 0 rgb(255 255 255 / 28%);
+}
+
+.login-glass-panel input {
+  background-color: rgb(255 255 255 / 12%) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .app-glass [class~="bg-green-600"],
