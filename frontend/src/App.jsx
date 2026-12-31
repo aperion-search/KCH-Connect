@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { useState } from 'react';
 import { useApp } from './context/AppContext';
 import Sidebar from './components/Sidebar';
 import Login from './components/Login';
@@ -9,8 +9,7 @@ import Announcements from './components/Announcements';
 import Management from './components/Management';
 import Gallery from './components/Gallery';
 import Students from './components/Students';
-
-const AppLanding = lazy(() => import('./components/AppLanding'));
+import AppLanding from './components/AppLanding';
 
 export default function App() {
   const { currentUser, activeTab, setActiveTab, loading, toasts, syncStatus, currentDate, handleLogout, refreshData } = useApp();
@@ -43,11 +42,7 @@ export default function App() {
   );
 
   if (window.location.pathname === '/app') {
-    return (
-      <Suspense fallback={<div className="min-h-screen animate-pulse bg-slate-50 p-8"><div className="mx-auto max-w-5xl space-y-4"><div className="h-10 w-1/2 rounded bg-slate-200" /><div className="h-64 rounded-2xl bg-slate-200" /><div className="h-32 rounded-2xl bg-slate-200" /></div></div>}>
-        <AppLanding />
-      </Suspense>
-    );
+    return <AppLanding />;
   }
 
   if (!currentUser) {
@@ -60,11 +55,11 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-full flex flex-col overflow-hidden bg-gray-50 text-gray-800">
+    <div className="app-glass h-screen w-full flex flex-col overflow-hidden text-gray-800">
       <div className="flex flex-1 h-full relative overflow-hidden">
         <Sidebar />
 
-        <main className="flex-1 flex flex-col h-full relative overflow-hidden">
+        <main className="flex-1 flex flex-col h-full relative overflow-hidden bg-transparent">
           <header className="bg-madrasa-blue h-16 border-b border-madrasa-gold/30 flex items-center justify-between px-4 sm:px-6 z-20 shadow-md flex-shrink-0">
             <div className="flex min-w-0 items-center pl-14 sm:pl-0">
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-madrasa-blue p-1 sm:mr-2">

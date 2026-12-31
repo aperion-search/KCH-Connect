@@ -15,7 +15,7 @@ const previews = [
 
 export default function AppLanding() {
   return (
-    <main className="fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-slate-50 text-slate-900 [webkit-overflow-scrolling:touch]">
+    <main className="app-glass fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain text-slate-900 [webkit-overflow-scrolling:touch]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4">
           <img src="/logo.png" alt="" width="44" height="44" className="h-11 w-11 object-contain" />
@@ -31,18 +31,18 @@ export default function AppLanding() {
           <p className="mb-3 text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">For students and families</p>
           <h1 className="text-4xl font-extrabold leading-tight sm:text-5xl">Your madrasa updates, in one place.</h1>
           <p className="mt-5 max-w-xl text-lg leading-8 text-slate-600">Check your attendance, follow leave requests, see class contacts, and keep up with announcements from your phone.</p>
-          <a href="/KCH-Connect.apk" download className="mt-8 inline-flex items-center gap-3 rounded-xl bg-emerald-700 px-6 py-3.5 font-bold text-white shadow-lg shadow-emerald-900/15 hover:bg-emerald-800">
+          <a href="/KCH-Connect.apk" download className="mt-8 inline-flex items-center gap-3 rounded-xl border border-madrasa-gold/50 bg-madrasa-gold/80 px-6 py-3.5 font-bold text-madrasa-blue shadow-lg shadow-madrasa-blue/15 backdrop-blur-md hover:bg-madrasa-gold">
             <i className="fa-solid fa-download" aria-hidden="true"></i>
             Download KCH-Connect.apk
           </a>
           <p className="mt-3 text-xs text-slate-500">Android app package download</p>
         </div>
-        <div className="rounded-3xl bg-gradient-to-br from-emerald-900 to-slate-900 p-6 text-white shadow-2xl">
+        <div className="rounded-3xl border border-madrasa-gold/30 bg-madrasa-blue/75 p-6 text-white shadow-2xl backdrop-blur-xl">
           <p className="text-sm font-semibold text-emerald-200">Student features</p>
           <ul className="mt-4 space-y-4">
             {studentFeatures.map(([title, detail]) => (
               <li key={title} className="flex gap-3">
-                <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-200"><i className="fa-solid fa-check text-xs" aria-hidden="true"></i></span>
+                <span className="mt-1 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border border-madrasa-gold/30 bg-madrasa-gold/20 text-madrasa-lightgold backdrop-blur-sm"><i className="fa-solid fa-check text-xs" aria-hidden="true"></i></span>
                 <span><strong className="block">{title}</strong><span className="text-sm text-slate-300">{detail}</span></span>
               </li>
             ))}
@@ -55,7 +55,7 @@ export default function AppLanding() {
         <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {previews.map(preview => (
             <figure key={preview.src} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <img src={preview.src} alt={preview.alt} width="720" height="520" loading="lazy" className="aspect-[18/13] w-full object-cover" />
+              <img src={preview.src} alt={preview.alt} width="720" height="520" className="aspect-[18/13] w-full object-cover" />
               <figcaption className="px-4 py-3 font-semibold">{preview.title}</figcaption>
             </figure>
           ))}
@@ -72,7 +72,7 @@ export default function AppLanding() {
               'Choose Install, then open KCH Connect and sign in with the account details provided to you.'
             ].map((step, index) => (
               <li key={step} className="rounded-2xl border border-slate-200 p-5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-800">{index + 1}</span>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-madrasa-gold/30 bg-madrasa-gold/20 font-bold text-madrasa-blue backdrop-blur-sm">{index + 1}</span>
                 <p className="mt-4 leading-7 text-slate-600">{step}</p>
               </li>
             ))}

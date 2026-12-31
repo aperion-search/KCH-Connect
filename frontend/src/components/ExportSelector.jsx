@@ -16,7 +16,7 @@ const fieldOptions = {
 };
 
 export default function ExportSelector({ title, types, defaultType }) {
-  const { showToast, students } = useApp();
+  const { currentUser, showToast, students } = useApp();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState(defaultType || types[0]);
   const [format, setFormat] = useState('xlsx');
@@ -28,6 +28,8 @@ export default function ExportSelector({ title, types, defaultType }) {
   const [exporting, setExporting] = useState(false);
   const showMonthExport = type === 'attendance' || type === 'hifz-attendance';
   const options = fieldOptions[type] || [];
+
+  if (currentUser?.role !== 'admin') return null;
 
   const download = async () => {
     setExporting(true);

@@ -130,6 +130,12 @@ function studentIdentifiersConflict(students, id, rollId, exceptIndex = -1) {
     );
 }
 
+const ATTENDANCE_STATUSES = new Set(['Present', 'Absent', 'Leave', 'Late', 'N/A']);
+
+function identityKey(value) {
+    return String(value ?? '').trim();
+}
+
 function normalizeMuhaffezAlumniIds(alumniIds, alumni) {
     const validIds = new Set(alumni.flatMap(person => [person.id, person.rollId])
         .map(value => String(value ?? '').trim()).filter(Boolean));
@@ -776,10 +782,10 @@ app.get('/api/alumni', (req, res) => {
             String(person.rollId || person.id) === req.user.id || String(person.id) === req.user.id
         );
     } else if (req.user.role === 'muhaffez') {
-        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === req.user.id);
-        const ids = new Set((muhaffez?.alumniIds || []).map(String));
+        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => identityKey(item.id) === identityKey(req.user.id));
+        const ids = new Set((muhaffez?.alumniIds || []).map(identityKey).filter(Boolean));
         visible = alumni.filter(person =>
-            ids.has(String(person.id)) || ids.has(String(person.rollId))
+            ids.has(identityKey(person.id)) || ids.has(identityKey(person.rollId))
         );
     }
     res.json(visible.map(({ password, ...person }) => person));
@@ -987,7 +993,7 @@ app.delete('/api/teachers/:id', async (req, res) => {
 app.get('/api/muhaffezin', (req, res) => {
     const muhaffezin = readJSON(MUHAFFEZIN_FILE, []);
     if (req.user.role === 'admin') return res.json(muhaffezin);
-    if (req.user.role === 'muhaffez') return res.json(muhaffezin.filter(item => String(item.id) === req.user.id));
+    if (req.user.role === 'muhaffez') return res.json(muhaffezin.filter(item => identityKey(item.id) === identityKey(req.user.id)));
     if (req.user.role === 'student') {
         const student = readJSON(STUDENTS_FILE, []).find(item => String(item.rollId || item.id) === req.user.id);
         return res.json(muhaffezin.filter(item => (item.studentIds || []).map(String).includes(String(student?.rollId || student?.id))));
@@ -1152,7 +1158,7 @@ app.post('/api/attendance', (req, res) => {
     const allowed = new Set(visible.flatMap(student => [String(student.id), String(student.rollId)]));
     for (const [id, status] of Object.entries(records)) {
         if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark attendance for an unassigned student.' });
-        if (!['Present', 'Absent', 'Leave', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+        if (!ATTENDANCE_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
     }
     const previousDate = attendance[date] || {};
     attendance[date] = { ...previousDate, ...records };
@@ -1196,7 +1202,7 @@ app.post('/api/hifz-attendance', (req, res) => {
     const allowed = new Set(visible.flatMap(student => [String(student.id), String(student.rollId)]));
     for (const [id, status] of Object.entries(records)) {
         if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark Hifz attendance for an unassigned student.' });
-        if (!['Present', 'Absent', 'Leave', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+        if (!ATTENDANCE_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
     }
     const attendance = readJSON(HIFZ_ATTENDANCE_FILE, {});
     attendance[date] = { ...(attendance[date] || {}), ...records };
@@ -1218,9 +1224,9 @@ app.get('/api/alumni-hifz-attendance', (req, res) => {
             String(person.rollId || person.id) === req.user.id || String(person.id) === req.user.id
         );
     } else {
-        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === req.user.id);
-        const ids = new Set((muhaffez?.alumniIds || []).map(String));
-        visible = alumni.filter(person => ids.has(String(person.id)) || ids.has(String(person.rollId)));
+        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => identityKey(item.id) === identityKey(req.user.id));
+        const ids = new Set((muhaffez?.alumniIds || []).map(identityKey).filter(Boolean));
+        visible = alumni.filter(person => ids.has(identityKey(person.id)) || ids.has(identityKey(person.rollId)));
     }
     const keys = new Set(visible.flatMap(person => [String(person.id), String(person.rollId)]));
     const data = readJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, {});
@@ -1242,14 +1248,14 @@ app.post('/api/alumni-hifz-attendance', (req, res) => {
     const alumni = readJSON(ALUMNI_FILE, []);
     let allowedAlumni = alumni;
     if (req.user.role === 'muhaffez') {
-        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => String(item.id) === req.user.id);
-        const ids = new Set((muhaffez?.alumniIds || []).map(String));
-        allowedAlumni = alumni.filter(person => ids.has(String(person.id)) || ids.has(String(person.rollId)));
+        const muhaffez = readJSON(MUHAFFEZIN_FILE, []).find(item => identityKey(item.id) === identityKey(req.user.id));
+        const ids = new Set((muhaffez?.alumniIds || []).map(identityKey).filter(Boolean));
+        allowedAlumni = alumni.filter(person => ids.has(identityKey(person.id)) || ids.has(identityKey(person.rollId)));
     }
     const allowed = new Set(allowedAlumni.flatMap(person => [String(person.id), String(person.rollId)]));
     for (const [id, status] of Object.entries(records)) {
         if (!allowed.has(String(id))) return res.status(403).json({ error: 'Cannot mark attendance for an unassigned alumni student.' });
-        if (!['Present', 'Absent', 'Leave', 'N/A'].includes(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
+        if (!ATTENDANCE_STATUSES.has(status)) return res.status(400).json({ error: 'Invalid attendance status.' });
     }
     const attendance = readJSON(ALUMNI_HIFZ_ATTENDANCE_FILE, {});
     attendance[date] = { ...(attendance[date] || {}), ...records };
@@ -1591,20 +1597,20 @@ async function sendExport(res, rows, type, format, fields) {
 }
 
 app.get('/api/download/data/:type', async (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only admins can export data.' });
     const { type } = req.params;
     const allowedTypes = ['students', 'teachers', 'muhaffezin', 'alumni', 'attendance', 'hifz-attendance', 'alumni-hifz-attendance', 'leaves', 'gallery', 'announcements'];
     if (!allowedTypes.includes(type)) {
         return res.status(400).json({ error: 'Invalid data type.' });
     }
-    if (req.user.role === 'student') return res.status(403).json({ error: 'Student data exports are not available.' });
     const requestedFields = typeof req.query.fields === 'string' ? req.query.fields.split(',').filter(Boolean) : [];
     return sendExport(res, exportData(type, req.user, req.query), type, req.query.format || 'xlsx', requestedFields);
 });
 
 app.get('/api/download/attendance/monthly', async (req, res) => {
+    if (req.user.role !== 'admin') return res.status(403).json({ error: 'Only admins can export attendance.' });
     const month = String(req.query.month || new Date().toISOString().slice(0, 7));
     const type = req.query.type === 'hifz-attendance' ? 'hifz-attendance' : 'attendance';
-    if (req.user.role === 'student') return res.status(403).json({ error: 'Student attendance exports are not available.' });
     if (!/^\d{4}-\d{2}$/.test(month) || Number(month.slice(5)) < 1 || Number(month.slice(5)) > 12) {
         return res.status(400).json({ error: 'month must use YYYY-MM format.' });
     }
@@ -1629,7 +1635,7 @@ app.get('/api/download/attendance/monthly', async (req, res) => {
         for (let day = 1; day <= days; day++) {
             const dateKey = `${month}-${String(day).padStart(2, '0')}`;
             const raw = attendance[dateKey]?.[student.id] || attendance[dateKey]?.[student.rollId];
-            row[`d${day}`] = raw === 'Present' || raw === 'P' ? 'P' : raw === 'Absent' || raw === 'A' ? 'A' : raw === 'Leave' || raw === 'L' ? 'L' : '';
+            row[`d${day}`] = raw === 'Present' || raw === 'P' ? 'P' : raw === 'Absent' || raw === 'A' ? 'A' : raw === 'Leave' || raw === 'L' ? 'L' : raw === 'Late' || raw === 'T' ? 'T' : '';
         }
         sheet.addRow(row);
     }

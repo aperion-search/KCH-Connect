@@ -9,11 +9,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
   const [attendanceView, setAttendanceView] = useState('daily');
   const [selectedGrade, setSelectedGrade] = useState('All');
   const [targetType, setTargetType] = useState(() =>
-    currentUser?.role === 'teacher'
-      ? 'teachers'
-      : currentUser?.role === 'muhaffez'
-        ? 'muhaffezin'
-        : 'students'
+    currentUser?.role === 'muhaffez' ? 'muhaffezin' : 'students'
   );
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [refreshing, setRefreshing] = useState(false);
@@ -204,14 +200,14 @@ export default function Attendance({ hifz = false, alumni = false }) {
     <div className="animate-fade-in max-w-7xl mx-auto pb-12">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{alumni ? 'Alumni Hifz Attendance' : hifz ? 'Hifz Attendance' : 'Attendance Management'}</h1>
-          <p className="text-gray-500 mt-1 text-sm">{alumni ? 'Track Hifz attendance for alumni students only' : 'Track and manage daily & monthly attendance'}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-madrasa-blue">{alumni ? 'Alumni Hifz Attendance' : hifz ? 'Hifz Attendance' : currentUser?.role === 'teacher' ? 'Teacher Attendance' : 'Attendance Management'}</h1>
+          <p className="text-slate-500 mt-1 text-sm">{alumni ? 'Track Hifz attendance for alumni students only' : currentUser?.role === 'teacher' ? 'View your attendance or mark students in your allotted classes.' : 'Track and manage daily & monthly attendance'}</p>
         </div>
-        <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-xl">
+        <div className="flex items-center gap-2 bg-white/60 backdrop-blur-md p-1 rounded-xl border border-madrasa-gold/30 shadow-sm">
           <button
             onClick={() => setAttendanceView('daily')}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-              attendanceView === 'daily' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+              attendanceView === 'daily' ? 'bg-madrasa-blue/75 backdrop-blur-md text-madrasa-lightgold shadow-sm ring-1 ring-madrasa-gold/30' : 'text-gray-500 hover:text-madrasa-blue'
             }`}
           >
             Daily View
@@ -219,7 +215,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
           <button
             onClick={() => setAttendanceView('monthly')}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
-              attendanceView === 'monthly' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+              attendanceView === 'monthly' ? 'bg-madrasa-blue/75 backdrop-blur-md text-madrasa-lightgold shadow-sm ring-1 ring-madrasa-gold/30' : 'text-gray-500 hover:text-madrasa-blue'
             }`}
           >
             Monthly Grid
@@ -227,24 +223,27 @@ export default function Attendance({ hifz = false, alumni = false }) {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 mb-8 overflow-hidden">
-        {!hifz && !alumni && currentUser?.role === 'admin' && (
+      <div className="bg-white/55 backdrop-blur-xl rounded-2xl shadow-xl shadow-madrasa-blue/10 border border-madrasa-gold/30 mb-8 overflow-hidden">
+        {!hifz && !alumni && ['admin', 'teacher'].includes(currentUser?.role) && (
           <div className="px-4 sm:px-6 pt-4 flex flex-wrap gap-2" role="tablist" aria-label="Attendance category">
-            {[['students', 'Students'], ['teachers', 'Teachers'], ['muhaffezin', 'Muhaffiz Kiram']].map(([value, label]) => (
+            {(currentUser.role === 'teacher'
+              ? [['teachers', 'My Attendance'], ['students', 'Class Attendance']]
+              : [['students', 'Students'], ['teachers', 'Teachers'], ['muhaffezin', 'Muhaffiz Kiram']]
+            ).map(([value, label]) => (
               <button
                 type="button"
                 role="tab"
                 aria-selected={targetType === value}
                 key={value}
                 onClick={() => { setTargetType(value); setSelectedGrade('All'); }}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold ${targetType === value ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600'}`}
+                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all ${targetType === value ? 'bg-madrasa-blue/75 backdrop-blur-md text-madrasa-lightgold shadow-md ring-1 ring-madrasa-gold/50' : 'bg-white/40 backdrop-blur-sm text-slate-600 border border-slate-200/70 hover:border-madrasa-gold/50 hover:text-madrasa-blue'}`}
               >
                 {label}
               </button>
             ))}
           </div>
         )}
-        <div className="p-4 sm:p-6 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4">
+        <div className="p-4 sm:p-6 border-b border-madrasa-gold/20 flex flex-wrap items-center justify-between gap-4 bg-white/40">
           <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
             {attendanceView === 'daily' && (
               <div className="flex items-center gap-2">
@@ -253,7 +252,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white shadow-sm cursor-pointer focus:ring-2 focus:ring-primary-500"
+                  className="px-3 py-1.5 border border-madrasa-gold/30 rounded-lg text-sm bg-white/45 backdrop-blur-md shadow-sm cursor-pointer focus:ring-2 focus:ring-madrasa-gold"
                 />
               </div>
             )}
@@ -265,7 +264,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                   type="month"
                   value={yearMonth}
                   onChange={(e) => setYearMonth(e.target.value)}
-                  className="px-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white shadow-sm cursor-pointer focus:ring-2 focus:ring-primary-500"
+                  className="px-3 py-1.5 border border-madrasa-gold/30 rounded-lg text-sm bg-white/45 backdrop-blur-md shadow-sm cursor-pointer focus:ring-2 focus:ring-madrasa-gold"
                 />
               </div>
             )}
@@ -284,20 +283,20 @@ export default function Attendance({ hifz = false, alumni = false }) {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <button type="button" onClick={handleRefresh} disabled={refreshing} className="text-sm bg-white border border-gray-200 px-3 py-2 rounded-lg text-gray-700 hover:bg-gray-50 shadow-sm font-bold disabled:opacity-60">
+            <button type="button" onClick={handleRefresh} disabled={refreshing} className="text-sm bg-white/40 backdrop-blur-md border border-madrasa-gold/30 px-3 py-2 rounded-lg text-madrasa-blue hover:bg-white/65 shadow-sm font-bold disabled:opacity-60">
               <i className={`fa-solid fa-rotate-right mr-2 ${refreshing ? 'animate-spin' : ''}`}></i>{refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
             {canMark && attendanceView === 'daily' && (
               <button
                 onClick={handleMarkAllToggle}
-                className="text-sm bg-white border border-gray-200 px-4 py-2 rounded-lg text-gray-700 hover:bg-gray-50 shadow-sm font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                className="text-sm bg-madrasa-blue/75 backdrop-blur-md border border-madrasa-gold/40 px-4 py-2 rounded-lg text-madrasa-lightgold hover:bg-blue-900/85 shadow-sm font-bold flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <i className="fa-solid fa-check-double text-green-600"></i>
                 {allArePresent ? 'Mark All N/A' : 'Mark All Present'}
               </button>
             )}
 
-            {attendanceView === 'monthly' && !isStudent && !alumni && (
+            {attendanceView === 'monthly' && !isStudent && !alumni && currentUser?.role === 'admin' && (
               <ExportSelector title="Export Attendance" types={['attendance', 'hifz-attendance']} defaultType={hifz ? 'hifz-attendance' : 'attendance'} />
             )}
           </div>
@@ -307,20 +306,28 @@ export default function Attendance({ hifz = false, alumni = false }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-gray-100 text-xs uppercase tracking-wider text-gray-500 bg-gray-50/50">
+                <tr className="border-b border-madrasa-gold/25 text-xs uppercase tracking-wider text-madrasa-blue bg-madrasa-blue/5">
                   <th className="px-4 sm:px-6 py-4 font-medium">{alumni ? 'Alumni' : targetType === 'students' ? 'Student' : targetType === 'teachers' ? 'Teacher' : 'Muhaffiz'}</th>
                   <th className="px-4 sm:px-6 py-4 font-medium hidden sm:table-cell w-28">Class / ID</th>
                   <th className="px-4 sm:px-6 py-4 font-medium text-center w-28">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
-                {filteredStudents.map((student) => {
+              <tbody className="divide-y divide-slate-100/80">
+                {filteredStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan="3" className="px-6 py-12 text-center text-sm text-slate-500">
+                      {currentUser?.role === 'teacher' && targetType === 'students'
+                        ? 'No students are assigned to this class.'
+                        : 'No attendance records are available.'}
+                    </td>
+                  </tr>
+                ) : filteredStudents.map((student) => {
                   const currentStatus = getStudentStatus(student);
                   const hifzPhone = String(student.phone || student.contactNos || '').replace(/[^0-9]/g, '');
-                  const hifzNotice = `📋 HIFZ ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name}, was marked absent from Hifz attendance on ${date}.\n\nPlease ensure your child attends the next Hifz session and completes all pending lessons.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com/\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
+                  const hifzNotice = `📋 HIFZ ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name}, was marked absent from Hifz attendance on ${date}.\n\nRegards,\nMadrasa Wajihiyah Khachroad`;
 
                   return (
-                    <tr key={student.id} className="hover:bg-gray-50/50 transition-colors">
+                    <tr key={student.id} className="hover:bg-madrasa-blue/5 transition-colors">
                       <td className="px-4 sm:px-6 py-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
@@ -340,32 +347,40 @@ export default function Attendance({ hifz = false, alumni = false }) {
 
                           {/* Quick Attendance Icon Buttons */}
                           {canMark && (
-                            <div className="flex items-center gap-1.5 bg-gray-50 p-1.5 rounded-xl border border-gray-100">
+                            <div className="flex items-center gap-1.5 bg-white/35 backdrop-blur-md p-1.5 rounded-xl border border-madrasa-gold/20 shadow-sm">
                               <button
                                 onClick={() => markAttendance(date, student.id, 'Present')}
                                 title="Present"
-                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Present' ? 'bg-green-600 text-white shadow-sm' : 'bg-white text-green-700 hover:bg-green-50 border border-green-200'}`}
+                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Present' ? 'bg-green-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-green-700 hover:bg-green-100/60 border border-green-300/60 backdrop-blur-sm'}`}
                               >
                                 <i className="fa-solid fa-check"></i>
                               </button>
                               <button
                                 onClick={() => markAttendance(date, student.id, 'Absent')}
                                 title="Absent"
-                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Absent' ? 'bg-red-600 text-white shadow-sm' : 'bg-white text-red-700 hover:bg-red-50 border border-red-200'}`}
+                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Absent' ? 'bg-red-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-red-700 hover:bg-red-100/60 border border-red-300/60 backdrop-blur-sm'}`}
                               >
                                 <i className="fa-solid fa-xmark"></i>
                               </button>
                               <button
                                 onClick={() => markAttendance(date, student.id, 'Leave')}
                                 title="Leave"
-                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Leave' ? 'bg-blue-600 text-white shadow-sm' : 'bg-white text-blue-700 hover:bg-blue-50 border border-blue-200'}`}
+                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Leave' ? 'bg-blue-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-blue-700 hover:bg-blue-100/60 border border-blue-300/60 backdrop-blur-sm'}`}
                               >
                                 <i className="fa-solid fa-plane-departure"></i>
                               </button>
                               <button
+                                onClick={() => markAttendance(date, student.id, 'Late')}
+                                title="Late"
+                                aria-label={`Mark ${student.name} late`}
+                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'Late' ? 'bg-amber-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-amber-800 hover:bg-amber-100/60 border border-amber-300/60 backdrop-blur-sm'}`}
+                              >
+                                <i className="fa-solid fa-clock"></i>
+                              </button>
+                              <button
                                 onClick={() => markAttendance(date, student.id, 'N/A')}
                                 title="N/A"
-                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'N/A' ? 'bg-gray-600 text-white shadow-sm' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'}`}
+                                className={`w-9 h-9 rounded-lg text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${currentStatus === 'N/A' ? 'bg-slate-600/80 text-white shadow-sm backdrop-blur-sm' : 'bg-white/45 text-gray-700 hover:bg-slate-100/60 border border-slate-300/60 backdrop-blur-sm'}`}
                               >
                                 <i className="fa-solid fa-minus"></i>
                               </button>
@@ -374,17 +389,18 @@ export default function Attendance({ hifz = false, alumni = false }) {
                         </div>
                       </td>
                       <td className="px-4 sm:px-6 py-4 hidden sm:table-cell align-middle">
-                        <span className="px-3 py-1 bg-madrasa-gold/10 text-gray-800 text-xs rounded-full font-bold">
+                        <span className="px-3 py-1 bg-madrasa-gold/15 backdrop-blur-sm border border-madrasa-gold/25 text-gray-800 text-xs rounded-full font-bold">
                           {targetType === 'students' ? `Class ${student.grade || '-'}` : student.id}
                         </span>
                       </td>
                       <td className="px-4 sm:px-6 py-4 text-center align-middle">
                         <div className="flex flex-col items-center gap-2">
                           <span className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-block shadow-sm ${
-                            currentStatus === 'Present' ? 'bg-green-50 text-green-700 border border-green-200' :
-                            currentStatus === 'Absent' ? 'bg-red-50 text-red-700 border border-red-200' :
-                            currentStatus === 'Leave' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                            'bg-gray-50 text-gray-700 border border-gray-200'
+                            currentStatus === 'Present' ? 'bg-green-100/45 backdrop-blur-sm text-green-800 border border-green-300/50' :
+                            currentStatus === 'Absent' ? 'bg-red-100/45 backdrop-blur-sm text-red-800 border border-red-300/50' :
+                            currentStatus === 'Leave' ? 'bg-blue-100/45 backdrop-blur-sm text-blue-800 border border-blue-300/50' :
+                            currentStatus === 'Late' ? 'bg-amber-100/45 backdrop-blur-sm text-amber-800 border border-amber-300/50' :
+                            'bg-white/45 backdrop-blur-sm text-gray-700 border border-slate-300/50'
                           }`}>
                             {currentStatus}
                           </span>
@@ -392,7 +408,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                             <div className="flex items-center gap-1.5 mt-1">
                               <a
                                 href={`tel:${student.phone}`}
-                                className="p-2 bg-green-600 text-white rounded-lg hover:bg-green-700 shadow-sm transition-colors flex items-center justify-center"
+                                className="p-2 bg-green-600/80 backdrop-blur-sm text-white rounded-lg hover:bg-green-700/90 shadow-sm transition-colors flex items-center justify-center"
                                 title="Call Parent"
                               >
                                 <i className="fa-solid fa-phone text-sm"></i>
@@ -401,7 +417,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                                 href={`https://wa.me/91${student.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`📋 ABSENTEE NOTICE\n\nDear Parents,\n\nYour ward, ${student.name} from ${student.grade ? `Class ${student.grade}` : 'your class'}, was marked absent on ${date} without prior intimation.\n\nPlease note that regular attendance and punctuality are extremely important for your child's educational progress and moral growth.\n\nKindly submit a leave request here: https://kch-connect-0dvm.onrender.com/\n\nKindly ensure your child attends madrasa tomorrow with all pending work completed.\n\nRegards,\nMadrasa Wajihiyah Khachroad`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors flex items-center justify-center"
+                                className="p-2 bg-emerald-600/80 backdrop-blur-sm text-white rounded-lg hover:bg-emerald-700/90 shadow-sm transition-colors flex items-center justify-center"
                                 title="Send WhatsApp Message"
                               >
                                 <i className="fa-brands fa-whatsapp text-sm"></i>
@@ -413,7 +429,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
                               href={`https://wa.me/91${hifzPhone}?text=${encodeURIComponent(hifzNotice)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="p-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 shadow-sm transition-colors"
+                              className="p-2 bg-emerald-600/80 backdrop-blur-sm text-white rounded-lg hover:bg-emerald-700/90 shadow-sm transition-colors"
                               title="Send Hifz absentee notice"
                             >
                               <i className="fa-brands fa-whatsapp"></i>
@@ -428,7 +444,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
             </table>
           </div>
         ) : (
-          <div className="overflow-x-auto p-6" style={{ backgroundImage: 'url(/background.svg)', backgroundRepeat: 'repeat' }}>
+          <div className="overflow-x-auto p-6 bg-white/20 backdrop-blur-sm" style={{ backgroundImage: 'url(/background.svg)', backgroundRepeat: 'repeat' }}>
             <style>{`
               @media print {
                 body { background: white; color: black; }
@@ -440,10 +456,10 @@ export default function Attendance({ hifz = false, alumni = false }) {
             `}</style>
             <table className="w-auto text-center border-collapse text-xs">
               <thead>
-                <tr className="bg-gray-100 border-b-2 border-gray-600">
-                  <th className="p-2 border border-gray-500 font-bold text-gray-900">Student</th>
+                <tr className="bg-madrasa-blue/10 border-b-2 border-madrasa-gold/40">
+                  <th className="p-2 border border-madrasa-gold/30 font-bold text-madrasa-blue">Student</th>
                   {Array.from({length: new Date(yearMonth.split('-')[0], yearMonth.split('-')[1], 0).getDate()}, (_, i) => (
-                    <th key={i+1} className="p-2 border border-gray-500 w-8 font-bold text-gray-900">{i+1}</th>
+                    <th key={i+1} className="p-2 border border-madrasa-gold/30 w-8 font-bold text-madrasa-blue">{i+1}</th>
                   ))}
                 </tr>
               </thead>
@@ -452,8 +468,8 @@ export default function Attendance({ hifz = false, alumni = false }) {
                   const [year, month] = yearMonth.split('-');
                   const daysInMonth = new Date(year, month, 0).getDate();
                   return (
-                    <tr key={student.id} className="hover:bg-gray-50">
-                      <td className="p-2 border border-gray-500 text-left font-medium whitespace-nowrap">
+                    <tr key={student.id} className="hover:bg-madrasa-blue/5">
+                      <td className="p-2 border border-madrasa-gold/20 bg-white/20 text-left font-medium whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           {student.photo ? (
                             <img src={student.photo} alt={student.name} className="w-7 h-7 rounded-full object-cover" />
@@ -470,15 +486,16 @@ export default function Attendance({ hifz = false, alumni = false }) {
                         const dayStr = String(day).padStart(2, '0');
                         const dKey = `${year}-${month}-${dayStr}`;
                         const status = (attendanceData[dKey] && (attendanceData[dKey][student.id] || attendanceData[dKey][student.rollId])) || '-';
-                        let badgeColor = 'text-gray-400';
-                        if (status === 'Present') badgeColor = 'bg-green-100 text-green-900 font-bold';
-                        else if (status === 'Absent') badgeColor = 'bg-red-100 text-red-900 font-bold';
-                        else if (status === 'Leave') badgeColor = 'bg-blue-100 text-blue-900 font-bold';
-                        else if (status === 'N/A') badgeColor = 'bg-gray-100 text-gray-700';
+                        let badgeColor = 'bg-white/20 text-gray-500';
+                        if (status === 'Present') badgeColor = 'bg-green-200/45 text-green-900 font-bold';
+                        else if (status === 'Absent') badgeColor = 'bg-red-200/45 text-red-900 font-bold';
+                        else if (status === 'Leave') badgeColor = 'bg-blue-200/45 text-blue-900 font-bold';
+                        else if (status === 'Late') badgeColor = 'bg-amber-200/45 text-amber-900 font-bold';
+                        else if (status === 'N/A') badgeColor = 'bg-slate-200/35 text-gray-700';
 
                         return (
-                          <td key={day} className={`p-1 border border-gray-500 ${badgeColor}`}>
-                            {status === 'Present' ? 'P' : status === 'Absent' ? 'A' : status === 'Leave' ? 'L' : status === 'N/A' ? '-' : '-'}
+                          <td key={day} className={`p-1 border border-madrasa-gold/15 backdrop-blur-sm ${badgeColor}`}>
+                            {status === 'Present' ? 'P' : status === 'Absent' ? 'A' : status === 'Leave' ? 'L' : status === 'Late' ? 'T' : status === 'N/A' ? '-' : '-'}
                           </td>
                         );
                       })}

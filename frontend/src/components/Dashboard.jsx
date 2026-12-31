@@ -5,8 +5,9 @@ import CustomDropdown from './CustomDropdown';
 import ExportSelector from './ExportSelector';
 
 export default function Dashboard() {
-  const { currentUser, students, alumni, teachers, muhaffezin, attendance, leaves, currentDate, getVisibleStudents, setActiveTab, syncStatus, updateStudent, updateAlumni, showToast, changePassword } = useApp();
+  const { currentUser, students, alumni, teachers, muhaffezin, attendance, leaves, currentDate, getVisibleStudents, getVisibleAlumni, setActiveTab, syncStatus, updateStudent, updateAlumni, showToast, changePassword } = useApp();
   const visibleStudents = useMemo(() => getVisibleStudents(), [currentUser, students, getVisibleStudents]);
+  const visibleAlumni = useMemo(() => getVisibleAlumni(), [currentUser, alumni, muhaffezin, getVisibleAlumni]);
 
   const userData = currentUser?.role === 'student'
     ? students.find(s => String(s.rollId || s.id) === String(currentUser.studentId || currentUser.id))
@@ -17,9 +18,14 @@ export default function Dashboard() {
     ? teachers.find(item => String(item.id) === String(currentUser.id))
     : null;
   const muhaffezDetails = currentUser?.role === 'muhaffez'
-    ? muhaffezin.find(item => String(item.id) === String(currentUser.id))
+    ? muhaffezin.find(item => String(item.id ?? '').trim() === String(currentUser.id ?? '').trim())
     : null;
-  const allottedStudents = currentUser?.role === 'muhaffez' ? visibleStudents : [];
+  const allottedStudents = currentUser?.role === 'muhaffez'
+    ? [
+        ...visibleStudents.map(student => ({ ...student, rosterType: 'Student' })),
+        ...visibleAlumni.map(person => ({ ...person, rosterType: 'Alumni' }))
+      ]
+    : [];
   const studentIds = userData ? [userData.id, userData.rollId].filter(Boolean).map(String) : [];
   const classTeacher = userData
     ? teachers.find(item => (Array.isArray(item.assignedClasses) ? item.assignedClasses : [item.assignedClass].filter(Boolean)).map(String).includes(String(userData.grade)))
@@ -172,17 +178,17 @@ export default function Dashboard() {
     <>
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6 mb-8">
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md">
+        <div className="bg-white/75 backdrop-blur-xl p-4 rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-xl hover:border-madrasa-gold/50">
           <div className="w-12 h-12 rounded-full bg-primary-50 text-primary-600 flex items-center justify-center text-xl mb-2 sm:mb-0 sm:mr-3 flex-shrink-0">
             <i className="fa-solid fa-users"></i>
           </div>
           <div>
-            <h3 className="text-gray-500 text-xs font-medium">Students</h3>
-            <p className="text-xl font-bold text-gray-900">{currentUser?.role === 'admin' ? students.length : visibleStudents.length}</p>
+            <h3 className="text-gray-500 text-xs font-medium">{currentUser?.role === 'muhaffez' ? 'Students & Alumni' : 'Students'}</h3>
+            <p className="text-xl font-bold text-gray-900">{currentUser?.role === 'admin' ? students.length : currentUser?.role === 'muhaffez' ? allottedStudents.length : visibleStudents.length}</p>
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md">
+        <div className="bg-white/75 backdrop-blur-xl p-4 rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-xl hover:border-madrasa-gold/50">
           <div className="w-12 h-12 rounded-full bg-green-50 text-green-600 flex items-center justify-center text-xl mb-2 sm:mb-0 sm:mr-3 flex-shrink-0">
             <i className="fa-solid fa-user-check"></i>
           </div>
@@ -192,7 +198,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md">
+        <div className="bg-white/75 backdrop-blur-xl p-4 rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-xl hover:border-madrasa-gold/50">
           <div className="w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center text-xl mb-2 sm:mb-0 sm:mr-3 flex-shrink-0">
             <i className="fa-solid fa-user-xmark"></i>
           </div>
@@ -202,7 +208,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md">
+        <div className="bg-white/75 backdrop-blur-xl p-4 rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-xl hover:border-madrasa-gold/50">
           <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-xl mb-2 sm:mb-0 sm:mr-3 flex-shrink-0">
             <i className="fa-solid fa-plane-departure"></i>
           </div>
@@ -215,7 +221,7 @@ export default function Dashboard() {
         {![ 'student', 'alumni' ].includes(currentUser?.role) && (
           <div
             onClick={() => setActiveTab('leaves')}
-            className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-md hover:shadow-lg cursor-pointer"
+            className="bg-white/75 backdrop-blur-xl p-4 rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left transition-all hover:shadow-xl hover:border-madrasa-gold/50 cursor-pointer"
           >
             <div className="w-12 h-12 rounded-full bg-yellow-50 text-yellow-600 flex items-center justify-center text-xl mb-2 sm:mb-0 sm:mr-3 flex-shrink-0">
               <i className="fa-solid fa-envelope-open-text"></i>
@@ -229,8 +235,8 @@ export default function Dashboard() {
       </div>
 
       {/* Recent Absences */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-6">
-        <div className="px-6 py-4 border-b border-gray-50 flex justify-between items-center bg-gray-50/50">
+      <div className="bg-white/75 backdrop-blur-xl rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 overflow-hidden mb-6">
+        <div className="px-6 py-4 border-b border-madrasa-gold/20 flex justify-between items-center bg-madrasa-blue/5">
           <h2 className="font-semibold text-gray-800 text-sm sm:text-base">
             <i className="fa-regular fa-calendar mr-2 text-primary-500"></i>
             Absent Today
@@ -469,7 +475,7 @@ export default function Dashboard() {
             </span>
           </p>
         </div>
-        {![ 'student', 'alumni' ].includes(currentUser?.role) && (
+        {currentUser?.role === 'admin' && (
           <ExportSelector
             title="Export Data"
             defaultType={currentUser?.role === 'teacher' ? 'attendance' : 'students'}
@@ -481,7 +487,7 @@ export default function Dashboard() {
       {dashboardContent}
 
       {![ 'student', 'alumni' ].includes(currentUser?.role) && (
-        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mt-6">
+        <section className="bg-white/75 backdrop-blur-xl rounded-2xl shadow-lg shadow-madrasa-blue/5 border border-madrasa-gold/25 p-6 mt-6">
           <h2 className="font-semibold text-gray-800 mb-4">
             <i className="fa-solid fa-id-card mr-2 text-primary-600"></i>Account Details
           </h2>
@@ -505,12 +511,15 @@ export default function Dashboard() {
           </dl>
           {currentUser?.role === 'muhaffez' && (
             <div className="mt-6 border-t border-gray-100 pt-4">
-              <h3 className="font-semibold text-gray-800 mb-3">My Students</h3>
+              <h3 className="font-semibold text-madrasa-blue mb-3">My Students & Alumni</h3>
               {allottedStudents.length ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {allottedStudents.map(student => (
-                    <article key={student.id || student.rollId} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-                      <h4 className="font-semibold text-gray-900">{student.name || '-'}</h4>
+                    <article key={`${student.rosterType}-${student.id || student.rollId}`} className="rounded-xl border border-madrasa-gold/25 bg-white/70 p-4 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <h4 className="font-semibold text-gray-900">{student.name || '-'}</h4>
+                        <span className="rounded-full border border-madrasa-gold/40 bg-madrasa-gold/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-madrasa-blue">{student.rosterType}</span>
+                      </div>
                       <p className="text-sm text-gray-600">ITS ID: {student.rollId || student.id || '-'}</p>
                       <p className="text-sm text-gray-600">Class: {student.grade || '-'}{student.division ? ` / ${student.division}` : ''}</p>
                       <p className="text-sm text-gray-600">Phone: {student.phone || student.contactNos || '-'}</p>
@@ -521,7 +530,7 @@ export default function Dashboard() {
                     </article>
                   ))}
                 </div>
-              ) : <p className="text-sm text-gray-500">No students are currently allotted to your account.</p>}
+              ) : <p className="text-sm text-gray-500">No students or alumni are currently allotted to your account.</p>}
             </div>
           )}
           <div className="mt-6 border-t border-gray-100 pt-4">
