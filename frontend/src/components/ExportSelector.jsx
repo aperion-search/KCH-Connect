@@ -47,7 +47,9 @@ export default function ExportSelector({ title, types, defaultType }) {
       let url = `/api/download/data/${encodeURIComponent(type)}?${query.toString()}`;
       if (monthly) url = `/api/download/attendance/monthly?month=${encodeURIComponent(month)}&type=${encodeURIComponent(type)}&classify=${encodeURIComponent(classify)}`;
       const response = await axios.get(url, { responseType: 'blob' });
-      const blob = new Blob([response.data], { type: response.headers['content-type'] });
+      const blob = response.data instanceof Blob
+        ? response.data
+        : new Blob([response.data], { type: response.headers['content-type'] });
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
@@ -55,7 +57,7 @@ export default function ExportSelector({ title, types, defaultType }) {
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(objectUrl);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       setOpen(false);
     } catch (error) {
       showToast(error.response?.data?.error || 'Export failed.', 'error');
