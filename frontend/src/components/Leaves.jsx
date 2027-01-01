@@ -359,6 +359,9 @@ export default function Leaves() {
                 </span>
                 <h2 id="reject-leave-title" className="mt-3 text-xl font-bold text-gray-900">Reject leave request</h2>
                 <p className="mt-1 text-sm text-gray-600">Give the student a clear reason for this decision.</p>
+                <p className="mt-3 rounded-lg border border-red-100 bg-white/80 px-3 py-2 text-base font-bold text-gray-900">
+                  Student: {rejectingStudent?.name || 'Unknown student'}
+                </p>
               </div>
               <button
                 type="button"
@@ -372,7 +375,6 @@ export default function Leaves() {
             </header>
             <form onSubmit={submitRejection} className="space-y-5 px-6 py-5">
               <div className="rounded-xl bg-gray-50 p-4 text-sm">
-                <p className="font-semibold text-gray-900">{rejectingStudent?.name || 'Student'}</p>
                 <p className="mt-1 text-gray-600">{rejectingLeave.type} · {rejectingLeave.start} to {rejectingLeave.end}</p>
               </div>
               <label className="block text-sm font-semibold text-gray-800">

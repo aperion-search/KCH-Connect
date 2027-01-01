@@ -142,10 +142,21 @@ export default function Management() {
   });
 
   const [selectedStudentForDetails, setSelectedStudentForDetails] = useState(null);
+  const [studentDetailsPosition, setStudentDetailsPosition] = useState(null);
   const [hoverStudentPreview, setHoverStudentPreview] = useState(null);
   const [hoverStudentPosition, setHoverStudentPosition] = useState(null);
   const hoverCloseTimeout = useRef(null);
   const [isModalEditOpen, setIsModalEditOpen] = useState(false);
+
+  const openStudentDetails = (event, student) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = Math.min(512, window.innerWidth - 32);
+    const top = Math.max(16, Math.min(rect.top, window.innerHeight * 0.3));
+    const left = Math.max(16, Math.min(rect.left, window.innerWidth - width - 16));
+    setStudentDetailsPosition({ top, left, maxHeight: window.innerHeight - top - 16 });
+    setHoverStudentPreview(null);
+    setSelectedStudentForDetails(student);
+  };
 
   const showStudentPreview = (event, student) => {
     window.clearTimeout(hoverCloseTimeout.current);
@@ -940,7 +951,7 @@ export default function Management() {
                           onMouseLeave={hideStudentPreview}
                           onFocus={event => showStudentPreview(event, student)}
                           onBlur={hideStudentPreview}
-                          onClick={() => { setHoverStudentPreview(null); setSelectedStudentForDetails(student); }}
+                          onClick={event => openStudentDetails(event, student)}
                           aria-haspopup="dialog"
                           title="Hover or focus for a preview; click for full details"
                         >
@@ -1301,7 +1312,7 @@ export default function Management() {
             <div><dt className="text-gray-500">Hifz</dt><dd className="font-medium text-gray-900">{hoverStudentPreview.hifzStatus || '-'}</dd></div>
             <div className="col-span-2"><dt className="text-gray-500">Email</dt><dd className="break-words font-medium text-gray-900">{hoverStudentPreview.email || '-'}</dd></div>
           </dl>
-          <button type="button" onClick={() => { setHoverStudentPreview(null); setSelectedStudentForDetails(hoverStudentPreview); }} className="mt-3 text-xs font-semibold text-primary-700 hover:underline">
+          <button type="button" onClick={event => openStudentDetails(event, hoverStudentPreview)} className="mt-3 text-xs font-semibold text-primary-700 hover:underline">
             View full details
           </button>
         </section>,
@@ -1369,8 +1380,18 @@ export default function Management() {
 
       {/* Student Details Popup Modal */}
       {selectedStudentForDetails && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedStudentForDetails(null); }}>
-          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fade-in p-6 border border-gray-200">
+        createPortal(
+        <div
+          className="fixed inset-0 z-[70] bg-black/15 backdrop-blur-[2px]"
+          onMouseDown={event => { if (event.target === event.currentTarget) setSelectedStudentForDetails(null); }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Student details for ${selectedStudentForDetails.name}`}
+            className="absolute w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl animate-fade-in"
+            style={studentDetailsPosition || { top: 16, left: 16, maxHeight: 'calc(100dvh - 2rem)' }}
+          >
             <div className="flex justify-between items-center pb-4 border-b border-gray-100 mb-4">
               <h3 className="text-xl font-bold text-gray-900">Student Full Details</h3>
               <button onClick={() => setSelectedStudentForDetails(null)} className="text-gray-400 hover:text-gray-700 p-2 text-lg"><i className="fa-solid fa-xmark"></i></button>
@@ -1401,7 +1422,9 @@ export default function Management() {
               <button onClick={() => setSelectedStudentForDetails(null)} className="px-5 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-sm hover:bg-gray-300 transition">Close</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
+        )
       )}
 
       {/* Student/Teacher Edit Modal Popup */}
