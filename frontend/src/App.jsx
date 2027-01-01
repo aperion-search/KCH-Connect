@@ -55,11 +55,11 @@ export default function App() {
   }
 
   return (
-    <div className="app-glass h-screen w-full flex flex-col overflow-hidden text-gray-800">
-      <div className="flex flex-1 h-full relative overflow-hidden">
+    <div className="app-glass app-shell h-[100dvh] min-h-0 w-full flex flex-col overflow-hidden text-gray-800">
+      <div className="flex flex-1 min-h-0 relative overflow-hidden">
         <Sidebar />
 
-        <main className="flex-1 flex flex-col h-full relative overflow-hidden bg-transparent">
+        <main className="flex-1 min-h-0 flex flex-col relative overflow-hidden bg-transparent">
           <header className="bg-madrasa-blue h-16 border-b border-madrasa-gold/30 flex items-center justify-between px-4 sm:px-6 z-20 shadow-md flex-shrink-0">
             <div className="flex min-w-0 items-center pl-14 sm:pl-0">
               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-madrasa-blue p-1 sm:mr-2">
@@ -94,7 +94,7 @@ export default function App() {
           </header>
 
           {/* Content Area */}
-          <div className="app-scroll flex-1 overflow-y-auto p-4 sm:p-8 w-full max-w-6xl mx-auto pb-8 flex flex-col justify-between">
+          <div id="app-scroll" className="app-scroll min-h-0 flex-1 overflow-y-auto p-4 sm:p-8 w-full max-w-6xl mx-auto pb-8 flex flex-col justify-between">
             <div className="flex-1">
               {loading ? (
                 <div className="flex items-center justify-center h-full">

@@ -493,7 +493,8 @@ export default function Management() {
     });
     setEditingItem(teacher);
     setIsEditing(true);
-    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    const appScroll = document.getElementById('app-scroll');
+    appScroll?.scrollTo({ top: appScroll.scrollHeight, behavior: 'smooth' });
   };
 
   const handleTeacherDelete = async (id) => {
