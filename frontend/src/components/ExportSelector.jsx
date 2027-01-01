@@ -16,7 +16,14 @@ const fieldOptions = {
   announcements: ['id', 'title', 'message', 'date', 'author']
 };
 
-export default function ExportSelector({ title, types, defaultType }) {
+export default function ExportSelector({
+  title,
+  types,
+  defaultType,
+  directMonthly = false,
+  month: selectedMonth,
+  classify: selectedClassify = 'All'
+}) {
   const { currentUser, showToast, students } = useApp();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState(defaultType || types[0]);
@@ -34,18 +41,18 @@ export default function ExportSelector({ title, types, defaultType }) {
 
   if (currentUser?.role !== 'admin') return null;
 
-  const download = async () => {
+  const download = async (monthlyOverride = monthlySummary, monthOverride = month, classifyOverride = classify) => {
     setExporting(true);
     try {
-      const monthly = monthlySummary;
+      const monthly = monthlyOverride;
       const query = new URLSearchParams();
       if (fields.length) query.set('fields', fields.join(','));
       query.set('format', format);
       if (fromDate) query.set('fromDate', fromDate);
       if (toDate) query.set('toDate', toDate);
-      if (classify !== 'All') query.set('classify', classify);
+      if (classifyOverride !== 'All') query.set('classify', classifyOverride);
       let url = `/api/download/data/${encodeURIComponent(type)}?${query.toString()}`;
-      if (monthly) url = `/api/download/attendance/monthly?month=${encodeURIComponent(month)}&type=${encodeURIComponent(type)}&classify=${encodeURIComponent(classify)}`;
+      if (monthly) url = `/api/download/attendance/monthly?month=${encodeURIComponent(monthOverride || month)}&type=${encodeURIComponent(type)}&classify=${encodeURIComponent(classifyOverride)}`;
       const response = await axios.get(url, { responseType: 'blob' });
       const blob = response.data instanceof Blob
         ? response.data
@@ -53,7 +60,7 @@ export default function ExportSelector({ title, types, defaultType }) {
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
-      link.download = monthly ? `attendance-${month}.xlsx` : `${type}.${format}`;
+      link.download = monthly ? `${type}-${monthOverride || month}.xlsx` : `${type}.${format}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -68,14 +75,25 @@ export default function ExportSelector({ title, types, defaultType }) {
 
   return (
     <div className="relative">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(value => !value)}
-        className="admin-export-trigger px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
-      >
-        {title}
-      </button>
+      {directMonthly ? (
+        <button
+          type="button"
+          disabled={exporting}
+          onClick={() => download(true, selectedMonth, selectedClassify)}
+          className="admin-export-trigger px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-wait disabled:opacity-60"
+        >
+          {exporting ? 'Preparing export…' : title}
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(value => !value)}
+          className="admin-export-trigger px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+        >
+          {title}
+        </button>
+      )}
       {open && (
         createPortal(
           <div
