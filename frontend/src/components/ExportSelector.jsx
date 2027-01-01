@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import CustomDropdown from './CustomDropdown';
 import { useApp } from '../context/AppContext';
@@ -72,14 +73,19 @@ export default function ExportSelector({ title, types, defaultType }) {
         {title}
       </button>
       {open && (
-        <div className="fixed inset-0 z-[60]" onMouseDown={event => {
-          if (event.target === event.currentTarget) setOpen(false);
-        }}>
-          <section
-            role="dialog"
-            aria-label={title}
-            className="absolute right-4 top-20 sm:right-8 sm:top-24 w-[min(92vw,24rem)] bg-white rounded-2xl shadow-2xl border border-gray-200 p-5 space-y-4"
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] bg-slate-950/25 backdrop-blur-[2px]"
+            onMouseDown={event => {
+              if (event.target === event.currentTarget) setOpen(false);
+            }}
           >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-label={title}
+              className="admin-export-dialog absolute right-4 top-20 max-h-[calc(100dvh-6rem)] w-[min(92vw,24rem)] overflow-y-auto rounded-2xl border border-white/60 p-5 shadow-2xl sm:right-8 sm:top-24"
+            >
             <header className="flex items-center justify-between">
               <h2 className="font-bold text-gray-900">{title}</h2>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close export options" className="text-gray-500 p-1">×</button>
@@ -145,7 +151,9 @@ export default function ExportSelector({ title, types, defaultType }) {
               {exporting ? 'Preparing export…' : 'Download'}
             </button>
           </section>
-        </div>
+          </div>,
+          document.body
+        )
       )}
     </div>
   );
