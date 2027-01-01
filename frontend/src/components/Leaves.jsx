@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
 import CustomDropdown from './CustomDropdown';
@@ -21,8 +22,11 @@ export default function Leaves() {
   const [classify, setClassify] = useState('All');
   const [classifiedLeaves, setClassifiedLeaves] = useState(leaves);
   const [rejectingLeave, setRejectingLeave] = useState(null);
+  const [rejectionDialogPosition, setRejectionDialogPosition] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [submittingRejection, setSubmittingRejection] = useState(false);
+  const rejectionAnchorRef = useRef(null);
+  const rejectionDialogRef = useRef(null);
   const [newLeave, setNewLeave] = useState({
     sId: '',
     type: '',
@@ -121,6 +125,31 @@ export default function Leaves() {
   const rejectingStudent = rejectingLeave && [...students, ...alumni].find(student =>
     [student.id, student.rollId].map(String).includes(String(rejectingLeave.sId))
   );
+
+  const positionRejectionDialog = () => {
+    const anchor = rejectionAnchorRef.current;
+    const dialog = rejectionDialogRef.current;
+    if (!anchor || !dialog) return;
+    const anchorRect = anchor.getBoundingClientRect();
+    const maxHeight = Math.max(1, Math.min(dialog.scrollHeight, anchorRect.top - 16, window.innerHeight - 16));
+    const width = Math.min(512, window.innerWidth - 32);
+    setRejectionDialogPosition({
+      top: Math.max(8, anchorRect.top - maxHeight - 8),
+      left: Math.max(16, Math.min(anchorRect.left + anchorRect.width - width, window.innerWidth - width - 16)),
+      maxHeight
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!rejectingLeave) return undefined;
+    positionRejectionDialog();
+    window.addEventListener('resize', positionRejectionDialog);
+    window.addEventListener('scroll', positionRejectionDialog, true);
+    return () => {
+      window.removeEventListener('resize', positionRejectionDialog);
+      window.removeEventListener('scroll', positionRejectionDialog, true);
+    };
+  }, [rejectingLeave]);
 
   const submitRejection = async event => {
     event.preventDefault();
@@ -307,7 +336,12 @@ export default function Leaves() {
                           )}
                           {leave.status !== 'Rejected' && (
                             <button
-                              onClick={() => { setRejectingLeave(leave); setRejectionReason(''); }}
+                              onClick={event => {
+                                rejectionAnchorRef.current = event.currentTarget;
+                                setRejectionDialogPosition(null);
+                                setRejectingLeave(leave);
+                                setRejectionReason('');
+                              }}
                               className="px-2.5 py-1.5 bg-red-50 text-red-700 rounded-lg text-xs font-semibold hover:bg-red-100 transition-colors cursor-pointer"
                             >
                               Reject
@@ -345,13 +379,21 @@ export default function Leaves() {
         )}
       </div>
       {rejectingLeave && (
+        createPortal(
         <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] bg-slate-950/30 backdrop-blur-[2px]"
           onMouseDown={event => {
             if (event.target === event.currentTarget && !submittingRejection) setRejectingLeave(null);
           }}
         >
-          <section role="dialog" aria-modal="true" aria-labelledby="reject-leave-title" className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <section
+            ref={rejectionDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-leave-title"
+            className="leave-rejection-dialog absolute w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/60 shadow-2xl"
+            style={rejectionDialogPosition || { top: 8, left: 16, maxHeight: 'calc(100dvh - 1rem)', visibility: 'hidden' }}
+          >
             <header className="flex items-start justify-between gap-4 border-b border-gray-100 bg-gradient-to-r from-red-50 to-white px-6 py-5">
               <div>
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-700">
@@ -410,7 +452,9 @@ export default function Leaves() {
               </div>
             </form>
           </section>
-        </div>
+        </div>,
+        document.body
+        )
       )}
     </div>
   );

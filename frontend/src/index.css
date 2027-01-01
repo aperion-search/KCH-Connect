@@ -210,6 +210,12 @@ html {
   box-shadow: 0 24px 64px rgb(6 18 36 / 28%);
 }
 
+.leave-rejection-dialog {
+  background-color: rgb(255 255 255 / 92%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
