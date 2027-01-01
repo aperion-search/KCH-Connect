@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Kanz-al-Marjaan";
+  src: url("../../Kanz-al-Marjaan.ttf") format("truetype");
+  font-display: swap;
+}
+
+.font-kanz {
+  font-family: "Kanz-al-Marjaan", serif;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -61,6 +71,7 @@ html {
 .app-glass [class*="overflow-y-scroll"] {
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 .app-glass {
@@ -182,6 +193,27 @@ html {
 .app-glass a:hover,
 .app-glass [role="button"]:hover {
   transform: translateY(-1px);
+}
+
+.app-glass button.admin-export-trigger:hover:not(:disabled) {
+  background-color: #1d4ed8 !important;
+  color: #fff !important;
+}
+
+.admin-export-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  background-color: rgb(255 255 255 / 90%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  box-shadow: 0 24px 64px rgb(6 18 36 / 28%);
+}
+
+.leave-rejection-dialog {
+  background-color: rgb(255 255 255 / 92%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
 }
 
 @media (prefers-reduced-motion: reduce) {

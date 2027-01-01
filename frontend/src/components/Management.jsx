@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
@@ -142,14 +142,52 @@ export default function Management() {
   });
 
   const [selectedStudentForDetails, setSelectedStudentForDetails] = useState(null);
+  const [studentDetailsPosition, setStudentDetailsPosition] = useState(null);
+  const studentDetailsPanelRef = useRef(null);
+  const studentDetailsAnchorRef = useRef(null);
   const [hoverStudentPreview, setHoverStudentPreview] = useState(null);
   const [hoverStudentPosition, setHoverStudentPosition] = useState(null);
+  const hoverStudentAnchorRef = useRef(null);
   const hoverCloseTimeout = useRef(null);
   const [isModalEditOpen, setIsModalEditOpen] = useState(false);
+
+  const positionStudentDetails = () => {
+    const anchor = studentDetailsAnchorRef.current;
+    const panel = studentDetailsPanelRef.current;
+    if (!anchor || !panel) return;
+    const anchorRect = anchor.getBoundingClientRect();
+    const panelHeight = panel.scrollHeight;
+    const availableHeight = Math.max(1, Math.min(panelHeight, anchorRect.top - 24));
+    const width = Math.min(512, window.innerWidth - 32);
+    setStudentDetailsPosition({
+      top: Math.max(8, anchorRect.top - availableHeight - 8),
+      left: Math.max(16, Math.min(anchorRect.left, window.innerWidth - width - 16)),
+      maxHeight: availableHeight
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!selectedStudentForDetails) return undefined;
+    positionStudentDetails();
+    window.addEventListener('resize', positionStudentDetails);
+    window.addEventListener('scroll', positionStudentDetails, true);
+    return () => {
+      window.removeEventListener('resize', positionStudentDetails);
+      window.removeEventListener('scroll', positionStudentDetails, true);
+    };
+  }, [selectedStudentForDetails]);
+
+  const openStudentDetails = (event, student, anchor = event.currentTarget) => {
+    studentDetailsAnchorRef.current = anchor;
+    setStudentDetailsPosition(null);
+    setHoverStudentPreview(null);
+    setSelectedStudentForDetails(student);
+  };
 
   const showStudentPreview = (event, student) => {
     window.clearTimeout(hoverCloseTimeout.current);
     const rect = event.currentTarget.getBoundingClientRect();
+    hoverStudentAnchorRef.current = event.currentTarget;
     const width = Math.min(320, window.innerWidth - 16);
     const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
     const belowFits = window.innerHeight - rect.bottom > 250;
@@ -629,7 +667,7 @@ export default function Management() {
                 type="text"
                 value={studentForm.arabicName}
                 onChange={(e) => setStudentForm({...studentForm, arabicName: e.target.value})}
-                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm font-kanz"
               />
             </div>
             <div>
@@ -638,7 +676,7 @@ export default function Management() {
                 type="date"
                 value={studentForm.hdob}
                 onChange={(e) => setStudentForm({...studentForm, hdob: e.target.value})}
-                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm font-kanz"
               />
             </div>
           </div>
@@ -783,10 +821,10 @@ export default function Management() {
             <CustomDropdown options={['Marhala 1', 'Marhala 2', 'Marhala 3', 'Marhala 4', 'Marhala 5', 'Marhala 6', 'Marhala 7']} value={alumniForm.hifzStatus} onChange={value => setAlumniForm({ ...alumniForm, hifzStatus: value })} placeholder="Select Marhala..." />
           </label>
           <label className="text-sm font-medium text-gray-700">Arabic name
-            <input value={alumniForm.arabicName} onChange={event => setAlumniForm({ ...alumniForm, arabicName: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+            <input value={alumniForm.arabicName} onChange={event => setAlumniForm({ ...alumniForm, arabicName: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg font-kanz" />
           </label>
           <label className="text-sm font-medium text-gray-700">Date of birth
-            <input type="date" value={alumniForm.hdob} onChange={event => setAlumniForm({ ...alumniForm, hdob: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+            <input type="date" value={alumniForm.hdob} onChange={event => setAlumniForm({ ...alumniForm, hdob: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg font-kanz" />
           </label>
         </div>
         <div className="flex gap-3">
@@ -940,7 +978,7 @@ export default function Management() {
                           onMouseLeave={hideStudentPreview}
                           onFocus={event => showStudentPreview(event, student)}
                           onBlur={hideStudentPreview}
-                          onClick={() => { setHoverStudentPreview(null); setSelectedStudentForDetails(student); }}
+                          onClick={event => openStudentDetails(event, student)}
                           aria-haspopup="dialog"
                           title="Hover or focus for a preview; click for full details"
                         >
@@ -1301,7 +1339,7 @@ export default function Management() {
             <div><dt className="text-gray-500">Hifz</dt><dd className="font-medium text-gray-900">{hoverStudentPreview.hifzStatus || '-'}</dd></div>
             <div className="col-span-2"><dt className="text-gray-500">Email</dt><dd className="break-words font-medium text-gray-900">{hoverStudentPreview.email || '-'}</dd></div>
           </dl>
-          <button type="button" onClick={() => { setHoverStudentPreview(null); setSelectedStudentForDetails(hoverStudentPreview); }} className="mt-3 text-xs font-semibold text-primary-700 hover:underline">
+          <button type="button" onClick={event => openStudentDetails(event, hoverStudentPreview, hoverStudentAnchorRef.current)} className="mt-3 text-xs font-semibold text-primary-700 hover:underline">
             View full details
           </button>
         </section>,
@@ -1369,8 +1407,19 @@ export default function Management() {
 
       {/* Student Details Popup Modal */}
       {selectedStudentForDetails && (
-        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedStudentForDetails(null); }}>
-          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-fade-in p-6 border border-gray-200">
+        createPortal(
+        <div
+          className="fixed inset-0 z-[70] bg-black/15 backdrop-blur-[2px]"
+          onMouseDown={event => { if (event.target === event.currentTarget) setSelectedStudentForDetails(null); }}
+        >
+          <div
+            ref={studentDetailsPanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Student details for ${selectedStudentForDetails.name}`}
+            className="absolute w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl animate-fade-in"
+            style={studentDetailsPosition || { top: 16, left: 16, maxHeight: 'calc(100dvh - 2rem)', visibility: 'hidden' }}
+          >
             <div className="flex justify-between items-center pb-4 border-b border-gray-100 mb-4">
               <h3 className="text-xl font-bold text-gray-900">Student Full Details</h3>
               <button onClick={() => setSelectedStudentForDetails(null)} className="text-gray-400 hover:text-gray-700 p-2 text-lg"><i className="fa-solid fa-xmark"></i></button>
@@ -1393,15 +1442,17 @@ export default function Management() {
               <div><label className="text-gray-400 block mb-1">Phone</label><p className="font-medium text-gray-900">{selectedStudentForDetails.phone || '-'}</p></div>
               <div><label className="text-gray-400 block mb-1">Email</label><p className="font-medium text-gray-900">{selectedStudentForDetails.email || '-'}</p></div>
               <div><label className="text-gray-400 block mb-1">Hifz Status</label><span className="px-2.5 py-0.5 bg-purple-100 text-purple-700 text-xs rounded-full font-bold">{selectedStudentForDetails.hifzStatus || 'Not Set'}</span></div>
-              <div><label className="text-gray-400 block mb-1">Date of Birth</label><p className="font-medium text-gray-900">{selectedStudentForDetails.hdob || '-'}</p></div>
-              <div className="col-span-full"><label className="text-gray-400 block mb-1">Arabic Name</label><p className="text-xl font-bold text-gray-900" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>{selectedStudentForDetails.arabicName || '-'}</p></div>
+              <div><label className="text-gray-400 block mb-1">Date of Birth</label><p className="font-medium text-gray-900 font-kanz">{selectedStudentForDetails.hdob || '-'}</p></div>
+              <div className="col-span-full"><label className="text-gray-400 block mb-1">Arabic Name</label><p className="text-xl font-bold text-gray-900 font-kanz">{selectedStudentForDetails.arabicName || '-'}</p></div>
             </div>
             <div className="flex justify-end gap-3">
               <button onClick={() => { const s = selectedStudentForDetails; setSelectedStudentForDetails(null); handleStudentEdit(s); }} className="px-5 py-2.5 bg-primary-600 text-white font-bold rounded-xl text-sm hover:bg-primary-700 transition">Edit Student</button>
               <button onClick={() => setSelectedStudentForDetails(null)} className="px-5 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-sm hover:bg-gray-300 transition">Close</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
+        )
       )}
 
       {/* Student/Teacher Edit Modal Popup */}

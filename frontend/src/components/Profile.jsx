@@ -138,7 +138,7 @@ export default function Profile() {
               <div><label className="text-gray-400 block mb-1">Gender</label><p className="font-medium text-gray-900">{userData.gender || '-'}</p></div>
               <div><label className="text-gray-400 block mb-1">Phone / Mobile No.</label><p className="font-medium text-gray-900">{userData.phone || '-'}</p></div>
               <div><label className="text-gray-400 block mb-1">Email</label><p className="font-medium text-gray-900">{userData.email || '-'}</p></div>
-              <div><label className="text-gray-400 block mb-1">Date of Birth</label><p className="font-medium text-gray-900">{userData.hdob || '-'}</p></div>
+              <div><label className="text-gray-400 block mb-1">Date of Birth</label><p className="font-medium text-gray-900 font-kanz">{userData.hdob || '-'}</p></div>
               <div>
                 <label className="text-gray-400 block mb-1">Hifz Status (Marhala)</label>
                 <CustomDropdown
@@ -148,7 +148,7 @@ export default function Profile() {
                   placeholder="Select Marhala..."
                 />
               </div>
-              <div className="col-span-full"><label className="text-gray-400 block mb-1">Arabic Name</label><p className="text-xl font-bold text-gray-900" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>{userData.arabicName || '-'}</p></div>
+              <div className="col-span-full"><label className="text-gray-400 block mb-1">Arabic Name</label><p className="text-xl font-bold text-gray-900 font-kanz">{userData.arabicName || '-'}</p></div>
             </div>
 
           </div>
@@ -157,8 +157,8 @@ export default function Profile() {
             <div><label className="text-gray-400 block mb-1">Email</label><p className="font-medium text-gray-900">{userData.email || '-'}</p></div>
             <div><label className="text-gray-400 block mb-1">Class/Grade</label><p className="font-medium text-gray-900">{userData.grade || userData.assignedClass || '-'}</p></div>
             <div><label className="text-gray-400 block mb-1">Phone</label><p className="font-medium text-gray-900">{userData.phone || '-'}</p></div>
-            <div><label className="text-gray-400 block mb-1">Arabic Name</label><p className="font-medium text-gray-900" style={{fontFamily:'"Kanz-al-Marjaan"'}}>{userData.arabicName || '-'}</p></div>
-            <div><label className="text-gray-400 block mb-1">DOB</label><p className="font-medium text-gray-900">{userData.hdob || '-'}</p></div>
+            <div><label className="text-gray-400 block mb-1">Arabic Name</label><p className="font-medium text-gray-900 font-kanz">{userData.arabicName || '-'}</p></div>
+            <div><label className="text-gray-400 block mb-1">DOB</label><p className="font-medium text-gray-900 font-kanz">{userData.hdob || '-'}</p></div>
             <div><label className="text-gray-400 block mb-1">Gender</label><p className="font-medium text-gray-900">{userData.gender || '-'}</p></div>
           </div>
         ) : (

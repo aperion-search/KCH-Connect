@@ -396,7 +396,7 @@ export default function Dashboard() {
           </div>
           <div>
             <p className="text-xs text-gray-500 uppercase font-semibold mb-1">Date of Birth</p>
-            <p className="text-gray-900 font-medium">{userData?.hdob || currentUser?.details?.hdob || '-'}</p>
+            <p className="text-gray-900 font-medium font-kanz">{userData?.hdob || currentUser?.details?.hdob || '-'}</p>
           </div>
           <div>
             <label className="text-xs text-gray-500 uppercase font-semibold mb-1 block">Hifz Status (Marhala)</label>
@@ -409,7 +409,7 @@ export default function Dashboard() {
           </div>
           <div className="col-span-full">
             <p className="text-xs text-gray-500 uppercase font-semibold mb-1">Arabic Name</p>
-            <p className="text-xl font-bold text-gray-900" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>
+            <p className="text-xl font-bold text-gray-900 font-kanz">
               {userData?.arabicName || currentUser?.details?.arabicName || '-'}
             </p>
           </div>

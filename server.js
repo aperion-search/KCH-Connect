@@ -1585,7 +1585,7 @@ async function sendExport(res, rows, type, format, fields) {
         key,
         width: Math.min(42, rows.reduce((width, row) => Math.max(width, String(row[key] ?? '').length + 2), Math.max(12, key.length + 4)))
     }));
-    rows.forEach(row => sheet.addRow(row));
+    rows.forEach(row => sheet.addRow(columns.map(column => row?.[column] ?? '')));
     sheet.getRow(1).font = { name: 'Aptos', bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
     sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
     sheet.eachRow(row => {
