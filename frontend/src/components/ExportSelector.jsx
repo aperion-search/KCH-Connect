@@ -26,8 +26,10 @@ export default function ExportSelector({ title, types, defaultType }) {
   const [toDate, setToDate] = useState('');
   const [classify, setClassify] = useState('All');
   const [fields, setFields] = useState([]);
+  const [attendanceExportLayout, setAttendanceExportLayout] = useState('detailed');
   const [exporting, setExporting] = useState(false);
   const showMonthExport = type === 'attendance' || type === 'hifz-attendance';
+  const monthlySummary = showMonthExport && attendanceExportLayout === 'monthly';
   const options = fieldOptions[type] || [];
 
   if (currentUser?.role !== 'admin') return null;
@@ -35,7 +37,7 @@ export default function ExportSelector({ title, types, defaultType }) {
   const download = async () => {
     setExporting(true);
     try {
-      const monthly = showMonthExport && (type === 'attendance' || type === 'hifz-attendance');
+      const monthly = monthlySummary;
       const query = new URLSearchParams();
       if (fields.length) query.set('fields', fields.join(','));
       query.set('format', format);
@@ -96,11 +98,26 @@ export default function ExportSelector({ title, types, defaultType }) {
             </label>
             {showMonthExport && (
               <label className="block text-sm font-medium text-gray-700">
+                Export layout
+                <select
+                  value={attendanceExportLayout}
+                  onChange={event => setAttendanceExportLayout(event.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2"
+                >
+                  <option value="detailed">Detailed records (date and status)</option>
+                  <option value="monthly">Monthly calendar</option>
+                </select>
+              </label>
+            )}
+            {monthlySummary && (
+              <label className="block text-sm font-medium text-gray-700">
                 Month
                 <input type="month" value={month} onChange={event => setMonth(event.target.value)} className="block mt-1 w-full border border-gray-300 rounded-lg px-3 py-2" />
               </label>
             )}
-            {['attendance', 'hifz-attendance', 'leaves'].includes(type) && (
+            {((
+              ['attendance', 'hifz-attendance'].includes(type) && !monthlySummary
+            ) || type === 'leaves') && (
               <div className="grid grid-cols-2 gap-3">
                 <label className="text-sm font-medium text-gray-700">From
                   <input type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} className="mt-1 w-full border border-gray-300 rounded-lg px-2 py-2" />
@@ -121,7 +138,7 @@ export default function ExportSelector({ title, types, defaultType }) {
                 />
               </label>
             )}
-            {options.length > 0 && (
+            {options.length > 0 && !monthlySummary && (
               <fieldset>
                 <legend className="text-sm font-medium text-gray-700 mb-2">Fields (leave all unchecked to include all available fields)</legend>
                 <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto">
@@ -141,8 +158,8 @@ export default function ExportSelector({ title, types, defaultType }) {
             <label className="block text-sm font-medium text-gray-700">
               Format
               <CustomDropdown
-                options={showMonthExport ? ['xlsx'] : ['xlsx', 'csv']}
-                value={showMonthExport && type === 'attendance' ? 'xlsx' : format}
+                options={monthlySummary ? ['xlsx'] : ['xlsx', 'csv']}
+                value={monthlySummary ? 'xlsx' : format}
                 onChange={setFormat}
                 className="mt-1"
               />

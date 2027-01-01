@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
@@ -143,17 +143,43 @@ export default function Management() {
 
   const [selectedStudentForDetails, setSelectedStudentForDetails] = useState(null);
   const [studentDetailsPosition, setStudentDetailsPosition] = useState(null);
+  const studentDetailsPanelRef = useRef(null);
+  const studentDetailsAnchorRef = useRef(null);
   const [hoverStudentPreview, setHoverStudentPreview] = useState(null);
   const [hoverStudentPosition, setHoverStudentPosition] = useState(null);
+  const hoverStudentAnchorRef = useRef(null);
   const hoverCloseTimeout = useRef(null);
   const [isModalEditOpen, setIsModalEditOpen] = useState(false);
 
-  const openStudentDetails = (event, student) => {
-    const rect = event.currentTarget.getBoundingClientRect();
+  const positionStudentDetails = () => {
+    const anchor = studentDetailsAnchorRef.current;
+    const panel = studentDetailsPanelRef.current;
+    if (!anchor || !panel) return;
+    const anchorRect = anchor.getBoundingClientRect();
+    const panelHeight = panel.scrollHeight;
+    const availableHeight = Math.max(1, Math.min(panelHeight, anchorRect.top - 24));
     const width = Math.min(512, window.innerWidth - 32);
-    const top = Math.max(16, Math.min(rect.top, window.innerHeight * 0.3));
-    const left = Math.max(16, Math.min(rect.left, window.innerWidth - width - 16));
-    setStudentDetailsPosition({ top, left, maxHeight: window.innerHeight - top - 16 });
+    setStudentDetailsPosition({
+      top: Math.max(8, anchorRect.top - availableHeight - 8),
+      left: Math.max(16, Math.min(anchorRect.left, window.innerWidth - width - 16)),
+      maxHeight: availableHeight
+    });
+  };
+
+  useLayoutEffect(() => {
+    if (!selectedStudentForDetails) return undefined;
+    positionStudentDetails();
+    window.addEventListener('resize', positionStudentDetails);
+    window.addEventListener('scroll', positionStudentDetails, true);
+    return () => {
+      window.removeEventListener('resize', positionStudentDetails);
+      window.removeEventListener('scroll', positionStudentDetails, true);
+    };
+  }, [selectedStudentForDetails]);
+
+  const openStudentDetails = (event, student, anchor = event.currentTarget) => {
+    studentDetailsAnchorRef.current = anchor;
+    setStudentDetailsPosition(null);
     setHoverStudentPreview(null);
     setSelectedStudentForDetails(student);
   };
@@ -161,6 +187,7 @@ export default function Management() {
   const showStudentPreview = (event, student) => {
     window.clearTimeout(hoverCloseTimeout.current);
     const rect = event.currentTarget.getBoundingClientRect();
+    hoverStudentAnchorRef.current = event.currentTarget;
     const width = Math.min(320, window.innerWidth - 16);
     const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
     const belowFits = window.innerHeight - rect.bottom > 250;
@@ -1312,7 +1339,7 @@ export default function Management() {
             <div><dt className="text-gray-500">Hifz</dt><dd className="font-medium text-gray-900">{hoverStudentPreview.hifzStatus || '-'}</dd></div>
             <div className="col-span-2"><dt className="text-gray-500">Email</dt><dd className="break-words font-medium text-gray-900">{hoverStudentPreview.email || '-'}</dd></div>
           </dl>
-          <button type="button" onClick={event => openStudentDetails(event, hoverStudentPreview)} className="mt-3 text-xs font-semibold text-primary-700 hover:underline">
+          <button type="button" onClick={event => openStudentDetails(event, hoverStudentPreview, hoverStudentAnchorRef.current)} className="mt-3 text-xs font-semibold text-primary-700 hover:underline">
             View full details
           </button>
         </section>,
@@ -1386,11 +1413,12 @@ export default function Management() {
           onMouseDown={event => { if (event.target === event.currentTarget) setSelectedStudentForDetails(null); }}
         >
           <div
+            ref={studentDetailsPanelRef}
             role="dialog"
             aria-modal="true"
             aria-label={`Student details for ${selectedStudentForDetails.name}`}
             className="absolute w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl animate-fade-in"
-            style={studentDetailsPosition || { top: 16, left: 16, maxHeight: 'calc(100dvh - 2rem)' }}
+            style={studentDetailsPosition || { top: 16, left: 16, maxHeight: 'calc(100dvh - 2rem)', visibility: 'hidden' }}
           >
             <div className="flex justify-between items-center pb-4 border-b border-gray-100 mb-4">
               <h3 className="text-xl font-bold text-gray-900">Student Full Details</h3>
