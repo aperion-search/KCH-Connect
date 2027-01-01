@@ -118,6 +118,9 @@ export default function Leaves() {
     const submittedB = Date.parse(b.submittedAt || '') || 0;
     return submittedB - submittedA;
   });
+  const rejectingStudent = rejectingLeave && [...students, ...alumni].find(student =>
+    [student.id, student.rollId].map(String).includes(String(rejectingLeave.sId))
+  );
 
   const submitRejection = async event => {
     event.preventDefault();
@@ -326,72 +329,6 @@ export default function Leaves() {
                         </div>
                       )}
                     </div>
-                    {rejectingLeave && (
-                      <div
-                        className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-                        onMouseDown={event => {
-                          if (event.target === event.currentTarget && !submittingRejection) setRejectingLeave(null);
-                        }}
-                      >
-                        <section role="dialog" aria-modal="true" aria-labelledby="reject-leave-title" className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-                          <header className="flex items-start justify-between gap-4 border-b border-gray-100 bg-gradient-to-r from-red-50 to-white px-6 py-5">
-                            <div>
-                              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-700">
-                                <i className="fa-solid fa-comment-dots" aria-hidden="true"></i>
-                              </span>
-                              <h2 id="reject-leave-title" className="mt-3 text-xl font-bold text-gray-900">Reject leave request</h2>
-                              <p className="mt-1 text-sm text-gray-600">Give the student a clear reason for this decision.</p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setRejectingLeave(null)}
-                              disabled={submittingRejection}
-                              aria-label="Close rejection dialog"
-                              className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
-                            >
-                              <i className="fa-solid fa-xmark"></i>
-                            </button>
-                          </header>
-                          <form onSubmit={submitRejection} className="space-y-5 px-6 py-5">
-                            <div className="rounded-xl bg-gray-50 p-4 text-sm">
-                              <p className="font-semibold text-gray-900">{students.find(student => [student.id, student.rollId].map(String).includes(String(rejectingLeave.sId)))?.name || 'Student'}</p>
-                              <p className="mt-1 text-gray-600">{rejectingLeave.type} · {rejectingLeave.start} to {rejectingLeave.end}</p>
-                            </div>
-                            <label className="block text-sm font-semibold text-gray-800">
-                              Reason for rejection <span className="text-red-600">*</span>
-                              <textarea
-                                autoFocus
-                                required
-                                minLength={3}
-                                maxLength={1000}
-                                rows={4}
-                                value={rejectionReason}
-                                onChange={event => setRejectionReason(event.target.value)}
-                                placeholder="Explain why this leave request cannot be approved..."
-                                className="mt-2 block w-full resize-y rounded-xl border border-gray-300 px-4 py-3 font-normal text-gray-900 outline-none transition focus:border-red-400 focus:ring-4 focus:ring-red-100"
-                              />
-                            </label>
-                            <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
-                              <button
-                                type="button"
-                                onClick={() => setRejectingLeave(null)}
-                                disabled={submittingRejection}
-                                className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                disabled={submittingRejection || rejectionReason.trim().length < 3}
-                                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {submittingRejection ? 'Submitting…' : 'Reject request'}
-                              </button>
-                            </div>
-                          </form>
-                        </section>
-                      </div>
-                    )}
                   </div>
                 </li>
               );
@@ -407,6 +344,72 @@ export default function Leaves() {
           </div>
         )}
       </div>
+      {rejectingLeave && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !submittingRejection) setRejectingLeave(null);
+          }}
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="reject-leave-title" className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <header className="flex items-start justify-between gap-4 border-b border-gray-100 bg-gradient-to-r from-red-50 to-white px-6 py-5">
+              <div>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-700">
+                  <i className="fa-solid fa-comment-dots" aria-hidden="true"></i>
+                </span>
+                <h2 id="reject-leave-title" className="mt-3 text-xl font-bold text-gray-900">Reject leave request</h2>
+                <p className="mt-1 text-sm text-gray-600">Give the student a clear reason for this decision.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectingLeave(null)}
+                disabled={submittingRejection}
+                aria-label="Close rejection dialog"
+                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </header>
+            <form onSubmit={submitRejection} className="space-y-5 px-6 py-5">
+              <div className="rounded-xl bg-gray-50 p-4 text-sm">
+                <p className="font-semibold text-gray-900">{rejectingStudent?.name || 'Student'}</p>
+                <p className="mt-1 text-gray-600">{rejectingLeave.type} · {rejectingLeave.start} to {rejectingLeave.end}</p>
+              </div>
+              <label className="block text-sm font-semibold text-gray-800">
+                Reason for rejection <span className="text-red-600">*</span>
+                <textarea
+                  autoFocus
+                  required
+                  minLength={3}
+                  maxLength={1000}
+                  rows={4}
+                  value={rejectionReason}
+                  onChange={event => setRejectionReason(event.target.value)}
+                  placeholder="Explain why this leave request cannot be approved..."
+                  className="mt-2 block w-full resize-y rounded-xl border border-gray-300 px-4 py-3 font-normal text-gray-900 outline-none transition focus:border-red-400 focus:ring-4 focus:ring-red-100"
+                />
+              </label>
+              <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => setRejectingLeave(null)}
+                  disabled={submittingRejection}
+                  className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingRejection || rejectionReason.trim().length < 3}
+                  className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {submittingRejection ? 'Submitting…' : 'Reject request'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

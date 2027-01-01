@@ -629,7 +629,7 @@ export default function Management() {
                 type="text"
                 value={studentForm.arabicName}
                 onChange={(e) => setStudentForm({...studentForm, arabicName: e.target.value})}
-                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm font-kanz"
               />
             </div>
             <div>
@@ -638,7 +638,7 @@ export default function Management() {
                 type="date"
                 value={studentForm.hdob}
                 onChange={(e) => setStudentForm({...studentForm, hdob: e.target.value})}
-                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm"
+                className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-sm font-kanz"
               />
             </div>
           </div>
@@ -783,10 +783,10 @@ export default function Management() {
             <CustomDropdown options={['Marhala 1', 'Marhala 2', 'Marhala 3', 'Marhala 4', 'Marhala 5', 'Marhala 6', 'Marhala 7']} value={alumniForm.hifzStatus} onChange={value => setAlumniForm({ ...alumniForm, hifzStatus: value })} placeholder="Select Marhala..." />
           </label>
           <label className="text-sm font-medium text-gray-700">Arabic name
-            <input value={alumniForm.arabicName} onChange={event => setAlumniForm({ ...alumniForm, arabicName: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+            <input value={alumniForm.arabicName} onChange={event => setAlumniForm({ ...alumniForm, arabicName: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg font-kanz" />
           </label>
           <label className="text-sm font-medium text-gray-700">Date of birth
-            <input type="date" value={alumniForm.hdob} onChange={event => setAlumniForm({ ...alumniForm, hdob: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg" />
+            <input type="date" value={alumniForm.hdob} onChange={event => setAlumniForm({ ...alumniForm, hdob: event.target.value })} className="mt-1 w-full px-4 py-2 border border-gray-200 rounded-lg font-kanz" />
           </label>
         </div>
         <div className="flex gap-3">
@@ -1393,8 +1393,8 @@ export default function Management() {
               <div><label className="text-gray-400 block mb-1">Phone</label><p className="font-medium text-gray-900">{selectedStudentForDetails.phone || '-'}</p></div>
               <div><label className="text-gray-400 block mb-1">Email</label><p className="font-medium text-gray-900">{selectedStudentForDetails.email || '-'}</p></div>
               <div><label className="text-gray-400 block mb-1">Hifz Status</label><span className="px-2.5 py-0.5 bg-purple-100 text-purple-700 text-xs rounded-full font-bold">{selectedStudentForDetails.hifzStatus || 'Not Set'}</span></div>
-              <div><label className="text-gray-400 block mb-1">Date of Birth</label><p className="font-medium text-gray-900">{selectedStudentForDetails.hdob || '-'}</p></div>
-              <div className="col-span-full"><label className="text-gray-400 block mb-1">Arabic Name</label><p className="text-xl font-bold text-gray-900" style={{fontFamily:'"Kanz-al-Marjaan", serif'}}>{selectedStudentForDetails.arabicName || '-'}</p></div>
+              <div><label className="text-gray-400 block mb-1">Date of Birth</label><p className="font-medium text-gray-900 font-kanz">{selectedStudentForDetails.hdob || '-'}</p></div>
+              <div className="col-span-full"><label className="text-gray-400 block mb-1">Arabic Name</label><p className="text-xl font-bold text-gray-900 font-kanz">{selectedStudentForDetails.arabicName || '-'}</p></div>
             </div>
             <div className="flex justify-end gap-3">
               <button onClick={() => { const s = selectedStudentForDetails; setSelectedStudentForDetails(null); handleStudentEdit(s); }} className="px-5 py-2.5 bg-primary-600 text-white font-bold rounded-xl text-sm hover:bg-primary-700 transition">Edit Student</button>

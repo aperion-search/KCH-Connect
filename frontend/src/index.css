@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Kanz-al-Marjaan";
+  src: url("../../Kanz-al-Marjaan.ttf") format("truetype");
+  font-display: swap;
+}
+
+.font-kanz {
+  font-family: "Kanz-al-Marjaan", serif;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -61,6 +71,7 @@ html {
 .app-glass [class*="overflow-y-scroll"] {
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 .app-glass {
@@ -182,6 +193,11 @@ html {
 .app-glass a:hover,
 .app-glass [role="button"]:hover {
   transform: translateY(-1px);
+}
+
+.app-glass button.admin-export-trigger:hover:not(:disabled) {
+  background-color: #1d4ed8 !important;
+  color: #fff !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

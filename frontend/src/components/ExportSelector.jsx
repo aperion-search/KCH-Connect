@@ -67,7 +67,7 @@ export default function ExportSelector({ title, types, defaultType }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
-        className="px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className="admin-export-trigger px-4 py-2 rounded-lg bg-primary-600 text-white font-semibold text-sm hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500"
       >
         {title}
       </button>

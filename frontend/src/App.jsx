@@ -94,7 +94,7 @@ export default function App() {
           </header>
 
           {/* Content Area */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-8 w-full max-w-6xl mx-auto pb-8 flex flex-col justify-between">
+          <div className="app-scroll flex-1 overflow-y-auto p-4 sm:p-8 w-full max-w-6xl mx-auto pb-8 flex flex-col justify-between">
             <div className="flex-1">
               {loading ? (
                 <div className="flex items-center justify-center h-full">
