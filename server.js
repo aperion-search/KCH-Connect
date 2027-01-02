@@ -44,25 +44,36 @@ app.get('/Kanz-al-Marjaan.ttf', (req, res) => {
 });
 
 // --- Serve Uploads with Mega Cloud Fallback ---
-app.get('/uploads/:filename', async (req, res, next) => {
-    const { filename } = req.params;
+async function serveUploadedMedia(req, res, download = false) {
+    const filename = path.basename(req.params.filename || '');
+    if (!filename || filename !== req.params.filename) {
+        return res.status(400).json({ error: 'Invalid media filename.' });
+    }
+
     const filePath = path.join(UPLOAD_DIR, filename);
     if (fs.existsSync(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        if (download) return res.download(filePath);
         return res.sendFile(filePath);
     }
+
     try {
         console.log(`[MEDIA FALLBACK] Local file ${filename} missing. Fetching from Mega...`);
         const mediaBuffer = await loadMediaFromMega(filename);
         if (mediaBuffer) {
-            fs.writeFileSync(filePath, mediaBuffer);
-            console.log(`[MEDIA FALLBACK] Successfully restored ${filename} from Mega.`);
-            return res.sendFile(filePath);
+            console.log(`[MEDIA FALLBACK] Successfully loaded ${filename} from Mega.`);
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+            if (download) res.attachment(filename);
+            return res.type(path.extname(filename) || 'application/octet-stream').send(mediaBuffer);
         }
     } catch (e) {
         console.error(`[MEDIA FALLBACK] Error loading ${filename} from Mega:`, e.message);
     }
-    res.status(404).json({ error: 'Media file not found locally or on cloud storage.' });
-});
+
+    return res.status(404).json({ error: 'Media file not found locally or on cloud storage.' });
+}
+
+app.get('/uploads/:filename', serveUploadedMedia);
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -1439,8 +1450,14 @@ app.post('/api/upload', async (req, res) => {
         const filePath = path.join(UPLOAD_DIR, uniqueName);
         fs.writeFileSync(filePath, buffer);
 
-        // Sync media file to Mega cloud storage (inside event folder if provided)
-        syncMediaToMega(uniqueName, buffer, folderName || null);
+        // Wait for cloud persistence before returning a URL on ephemeral hosts.
+        if (process.env.MEGA_EMAIL && process.env.MEGA_PASSWORD) {
+            const synced = await syncMediaToMega(uniqueName, buffer, folderName || null);
+            if (!synced) {
+                fs.unlinkSync(filePath);
+                return res.status(502).json({ error: 'Media could not be saved to cloud storage. Please retry the upload.' });
+            }
+        }
 
         res.json({ success: true, url: `/uploads/${uniqueName}` });
     } catch (e) {
@@ -1762,13 +1779,7 @@ app.post('/api/refresh', async (req, res) => {
     res.json({ success: true, refreshed });
 });
 app.get('/api/download/upload/:filename', (req, res) => {
-    const { filename } = req.params;
-    const filePath = path.join(UPLOAD_DIR, filename);
-    if (fs.existsSync(filePath)) {
-        res.download(filePath);
-    } else {
-        res.status(404).json({ data: null, error: 'Media file not found.' });
-    }
+    return serveUploadedMedia(req, res, true);
 });
 
 // --- Gallery Routes ---

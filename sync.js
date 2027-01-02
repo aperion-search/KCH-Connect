@@ -224,7 +224,7 @@ async function loadDataFromMegaBatch(types) {
 }
 
 async function syncMediaToMega(filename, buffer, eventFolderName) {
-    if (!hasValidMegaCredentials()) return;
+    if (!hasValidMegaCredentials()) return false;
     try {
         await withMegaRetry(async () => {
             const storage = await getMegaStorage();
@@ -272,8 +272,10 @@ async function syncMediaToMega(filename, buffer, eventFolderName) {
             });
             console.log(`[SYNC - Mega] Successfully uploaded media ${filename} to Mega${eventFolderName ? ` (folder: ${eventFolderName})` : ''}.`);
         });
+        return true;
     } catch (e) {
         console.error(`[SYNC - Mega] Media sync error:`, e.message);
+        return false;
     }
 }
 

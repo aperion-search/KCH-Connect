@@ -2,6 +2,28 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import axios from 'axios';
 
+function getMediaSource(url) {
+  if (typeof url !== 'string' || !url.trim()) return '';
+  const source = url.trim();
+  if (/^(data:|blob:)/i.test(source)) return source;
+
+  try {
+    const parsed = new URL(source, window.location.origin);
+    const uploadsIndex = parsed.pathname.indexOf('/uploads/');
+    if (uploadsIndex >= 0) return parsed.pathname.slice(uploadsIndex);
+    const downloadIndex = parsed.pathname.indexOf('/api/download/upload/');
+    if (downloadIndex >= 0) {
+      const filename = parsed.pathname.slice(downloadIndex + '/api/download/upload/'.length);
+      return filename ? `/uploads/${filename}` : '';
+    }
+    if (/^https?:\/\//i.test(source)) return source;
+    const filename = decodeURIComponent(parsed.pathname.split('/').pop() || '');
+    return filename ? `/uploads/${encodeURIComponent(filename)}` : '';
+  } catch {
+    return source;
+  }
+}
+
 export default function Gallery() {
   const { currentUser, showToast, gallery, saveGallery } = useApp();
   const [folders, setFolders] = useState([]);
@@ -145,9 +167,10 @@ export default function Gallery() {
   };
 
   const renderFileThumbnail = (item) => {
-    const ext = (item.title || item.url).split('.').pop().toLowerCase();
+    const mediaSource = getMediaSource(item.url);
+    const ext = (item.title || mediaSource).split('.').pop().toLowerCase();
     if (item.type === 'photo' || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) {
-      return <img src={item.url} alt={item.title} className="w-full h-48 object-cover cursor-pointer hover:opacity-95 transition" onClick={() => setPreviewItem(item)} />;
+      return <img src={mediaSource} alt={item.title} loading="lazy" decoding="async" className="w-full h-48 object-cover cursor-pointer hover:opacity-95 transition" onClick={() => setPreviewItem({ ...item, url: mediaSource })} />;
     }
     if (item.type === 'video' || ['mp4', 'webm', 'ogg', 'mov'].includes(ext)) {
       return <video src={item.url} controls className="w-full h-48 object-cover bg-black" />;
@@ -290,8 +313,9 @@ export default function Gallery() {
             <div className="p-6 flex-1 overflow-auto flex items-center justify-center bg-gray-900 min-h-[400px]">
               {previewItem.url.match(/\.(jpg|jpeg|png|gif|webp|svg)$/i) || previewItem.type === 'photo' ? (
                 <img
-                  src={previewItem.url}
+                  src={getMediaSource(previewItem.url)}
                   alt={previewItem.title}
+                  decoding="async"
                   style={{ transform: `scale(${zoom})`, transition: 'transform 0.2s ease' }}
                   className="max-h-[70vh] object-contain rounded-lg"
                 />

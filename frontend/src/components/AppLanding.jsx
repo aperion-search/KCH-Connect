@@ -15,7 +15,7 @@ const previews = [
 
 export default function AppLanding() {
   return (
-    <main className="app-glass fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain text-slate-900 [webkit-overflow-scrolling:touch]">
+    <main className="app-shell app-scroll fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain bg-slate-100 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-4">
           <img src="/logo.png" alt="" width="44" height="44" className="h-11 w-11 object-contain" />
