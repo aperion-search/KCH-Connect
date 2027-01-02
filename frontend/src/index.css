@@ -61,112 +61,52 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
-.app-glass,
-.app-glass [class*="overflow-y-auto"],
-.app-glass [class*="overflow-auto"],
-.app-glass [class*="overflow-x-auto"],
-.app-glass [class*="overflow-y-scroll"] {
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
+.app-scroll {
+  flex-basis: 0;
   overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scroll-behavior: auto;
 }
 
-.app-glass {
-  background-color: #e8eef7;
-}
-
-.app-glass.bg-arabic {
-  background-color: #061224;
-}
-
-[class*="bg-white"],
-[class*="bg-gray-50"],
-[class*="bg-gray-100"],
-[class*="bg-slate-50"],
-[class*="bg-slate-100"],
-[class*="bg-blue-50"],
-[class*="bg-green-50"],
-[class*="bg-red-50"],
-[class*="bg-yellow-50"],
-[class*="bg-amber-50"],
-[class*="bg-emerald-100"] {
-  background-color: rgb(255 255 255 / 30%) !important;
-  border-color: rgb(212 175 55 / 32%) !important;
-}
-
-.app-glass [class*="backdrop-blur"] {
+[class*="backdrop-blur"] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
 
-[class~="bg-madrasa-blue"],
-[class~="bg-primary-600"] {
-  background-color: rgb(6 18 36 / 78%) !important;
+.app-shell [class*="bg-white/"] {
+  background-color: #fff !important;
 }
 
-[class~="bg-madrasa-gold"] {
-  background-color: rgb(212 175 55 / 76%) !important;
+.app-shell [class*="bg-gray-50/"] {
+  background-color: #f9fafb !important;
 }
 
-.app-glass [class~="bg-madrasa-blue/75"] {
-  background-color: rgb(6 18 36 / 56%) !important;
+.app-shell [class*="bg-slate-50/"] {
+  background-color: #f8fafc !important;
 }
 
-.app-glass [class~="bg-madrasa-gold/80"] {
-  background-color: rgb(212 175 55 / 64%) !important;
+.app-shell [class*="bg-madrasa-blue/"] {
+  background-color: #061224 !important;
 }
 
-.login-glass-panel {
-  background: rgb(255 255 255 / 12%);
-  backdrop-filter: blur(30px) saturate(165%);
-  -webkit-backdrop-filter: blur(30px) saturate(165%);
-  box-shadow:
-    0 28px 80px rgb(6 18 36 / 32%),
-    inset 0 1px 0 rgb(255 255 255 / 28%);
-}
-
-.login-glass-panel input {
-  background-color: rgb(255 255 255 / 12%) !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.app-glass [class~="bg-green-600"],
-.app-glass [class~="bg-emerald-600"],
-.app-glass [class~="bg-emerald-700"] {
-  background-color: rgb(5 150 105 / 76%) !important;
-}
-
-.app-glass [class~="bg-red-600"] {
-  background-color: rgb(220 38 38 / 76%) !important;
-}
-
-.app-glass [class~="bg-blue-600"] {
-  background-color: rgb(37 99 235 / 76%) !important;
-}
-
-.app-glass button.admin-export-trigger:hover:not(:disabled) {
-  background-color: #1d4ed8 !important;
-  color: #fff !important;
+.app-shell [class*="bg-madrasa-gold/"] {
+  background-color: #d4af37 !important;
 }
 
 .admin-export-dialog {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  background-color: rgb(255 255 255 / 90%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
+  background-color: #fff !important;
   box-shadow: 0 24px 64px rgb(6 18 36 / 28%);
 }
 
 .leave-rejection-dialog {
-  background-color: rgb(255 255 255 / 92%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  backdrop-filter: blur(24px) saturate(170%);
+  background-color: #fff !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -174,11 +114,7 @@ html {
     scroll-behavior: auto;
   }
 
-  .app-glass,
-  .app-glass [class*="overflow-y-auto"],
-  .app-glass [class*="overflow-auto"],
-  .app-glass [class*="overflow-x-auto"],
-  .app-glass [class*="overflow-y-scroll"] {
+  .app-scroll {
     scroll-behavior: auto;
   }
 

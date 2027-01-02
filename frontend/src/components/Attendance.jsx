@@ -197,7 +197,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
   };
 
   return (
-    <div className="animate-fade-in max-w-7xl mx-auto pb-12">
+    <div className="animate-fade-in max-w-7xl mx-auto min-h-0 pb-12">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-madrasa-blue">{alumni ? 'Alumni Hifz Attendance' : hifz ? 'Hifz Attendance' : currentUser?.role === 'teacher' ? 'Teacher Attendance' : 'Attendance Management'}</h1>
@@ -451,7 +451,7 @@ export default function Attendance({ hifz = false, alumni = false }) {
             </table>
           </div>
         ) : (
-          <div className="overflow-x-auto p-6 bg-white/20 backdrop-blur-sm" style={{ backgroundImage: 'url(/background.svg)', backgroundRepeat: 'repeat' }}>
+          <div className="overflow-x-auto overscroll-x-contain p-6 bg-white" style={{ backgroundImage: 'url(/background.svg)', backgroundRepeat: 'repeat' }}>
             <style>{`
               @media print {
                 body { background: white; color: black; }

@@ -55,7 +55,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-glass app-shell h-[100dvh] min-h-0 w-full flex flex-col overflow-hidden text-gray-800">
+    <div className="app-shell h-[100dvh] min-h-0 w-full flex flex-col overflow-hidden bg-slate-100 text-gray-800">
       <div className="flex flex-1 min-h-0 relative overflow-hidden">
         <Sidebar />
 
